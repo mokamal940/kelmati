@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>كلماتي — مكتبتك في أي لغة</title>
+<meta name="description" content="تطبيق مجاني يحوّل أي نص أو صورة إلى كلمات وقواعد وجمل، مع ألعاب مراجعة. يعمل بدون إنترنت وبدون حساب.">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="كلماتي">
+<link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H18a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6.5A2.5 2.5 0 0 0 4 21.5z"/>
+        <path d="M8 8h7M8 12h5"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <h1>كلماتي</h1>
+      <p id="brandSub">مكتبتك من كل حاجة بتقراها</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button class="lang-pill" id="langBtn" aria-label="تغيير اللغة">
+      <span id="langName">إنجليزي</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    <button class="icon-btn" id="btnAddTop" aria-label="إضافة">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ============ المكتبة ============ -->
+  <section class="view" data-view="library">
+    <div class="stats" id="statsRow"></div>
+
+    <div class="searchbar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="searchInput" type="search" placeholder="دوّر على كلمة أو جملة…" autocomplete="off">
+    </div>
+
+    <div class="chips" id="filterChips" role="tablist">
+      <button class="chip active" data-filter="all">الكل</button>
+      <button class="chip" data-filter="word">كلمات</button>
+      <button class="chip" data-filter="rule">قواعد</button>
+      <button class="chip" data-filter="sentence">جمل</button>
+    </div>
+
+    <div class="list" id="itemList"></div>
+
+    <div class="empty" id="libraryEmpty" hidden>
+      <div class="empty-art" aria-hidden="true">
+        <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="10" y="12" width="44" height="40" rx="6"/>
+          <path d="M20 24h24M20 32h18M20 40h10"/>
+        </svg>
+      </div>
+      <h3>المكتبة فاضية</h3>
+      <p>ابدأ بمجموعة جاهزة فيها ٣٠ كلمة و٦ قواعد و٦ جمل، أو ابعت أول حاجة من الشير.</p>
+      <button class="btn primary" id="btnSeed">أضف مجموعة البداية</button>
+      <button class="btn ghost" data-goto="add">أضف من عندي</button>
+    </div>
+  </section>
+
+  <!-- ============ إضافة ============ -->
+  <section class="view" data-view="add" hidden>
+    <div class="banner" id="shareBanner" hidden>
+      <div class="banner-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg>
+      </div>
+      <div class="banner-text">
+        <strong>وصل من الشير</strong>
+        <span id="shareBannerSub">جاهز نقسّمه ونحفظه</span>
+      </div>
+      <button class="icon-btn small" id="shareBannerClose" aria-label="إغلاق">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="segmented" id="addTabs">
+      <button class="seg active" data-tab="text">نص</button>
+      <button class="seg" data-tab="image">صورة</button>
+      <button class="seg" data-tab="manual">يدوي</button>
+    </div>
+
+    <!-- نص -->
+    <div class="pane" data-pane="text">
+      <label class="lbl" for="pasteArea">الصق نص أو رسالة، وهو هيقسّمها لوحده</label>
+      <textarea id="pasteArea" rows="6" dir="auto" placeholder="مثال:
+negotiate = يتفاوض
+Present Perfect = have/has + past participle
+I have lived here for five years."></textarea>
+      <div class="row">
+        <button class="btn ghost" id="pasteClear">مسح</button>
+        <button class="btn primary" id="pasteSplit">قسّم وعاين</button>
+      </div>
+      <p class="hint">كل سطر بيتحول لعنصر. لو السطر جملة طويلة، بيتقسم لجمل.</p>
+    </div>
+
+    <!-- صورة -->
+    <div class="pane" data-pane="image" hidden>
+      <input type="file" id="imgInput" accept="image/*" hidden>
+      <button class="dropzone" id="pickImage">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg>
+        <strong>اختار صورة أو صوّر</strong>
+        <span>سكرين شوت لإعلان، صورة كتاب، أي حاجة فيها كلام باللغة اللي بتتعلمها</span>
+      </button>
+      <div class="imgwrap" id="imgPreviewWrap" hidden>
+        <img id="imgPreview" alt="الصورة المختارة">
+      </div>
+      <div class="progress" id="ocrProgress" hidden>
+        <div class="bar"><i id="ocrBar"></i></div>
+        <span id="ocrStatus">جاري القراءة…</span>
+      </div>
+      <button class="btn primary" id="ocrRun" hidden>اقرأ الكلام من الصورة</button>
+      <p class="hint">القراءة بتحصل على الموبايل نفسه، مجانًا ومن غير إنترنت بعد أول مرة.</p>
+    </div>
+
+    <!-- يدوي -->
+    <div class="pane" data-pane="manual" hidden>
+      <label class="lbl" for="mText">العنصر</label>
+      <input id="mText" class="inp" dir="auto" placeholder="negotiate / Present Perfect / I have lived here.">
+      <label class="lbl" for="mMeaning">المعنى أو الشرح (اختياري)</label>
+      <input id="mMeaning" class="inp" dir="auto" placeholder="يتفاوض">
+      <label class="lbl" for="mExample">جملة مثال (اختياري)</label>
+      <input id="mExample" class="inp" dir="ltr" placeholder="We need to negotiate the price.">
+      <div class="row">
+        <span class="lbl" style="margin:0">النوع</span>
+        <div class="chips tight" id="manualType">
+          <button class="chip active" data-type="word">كلمة</button>
+          <button class="chip" data-type="rule">قاعدة</button>
+          <button class="chip" data-type="sentence">جملة</button>
+        </div>
+      </div>
+      <button class="btn primary block" id="manualSave">حفظ</button>
+    </div>
+
+    <!-- معاينة التقسيم -->
+    <div class="preview" id="preview" hidden>
+      <div class="preview-head">
+        <div>
+          <strong id="previewCount">٠ عنصر</strong>
+          <span>عدّل النوع لو التقسيم غلط، وبعدين احفظ</span>
+        </div>
+        <button class="icon-btn small" id="previewClose" aria-label="إلغاء">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div id="previewList" class="preview-list"></div>
+      <button class="btn primary block" id="previewSave">حفظ الكل في المكتبة</button>
+      <button class="btn ghost block" id="previewSend">التقسيم غلط؟ ابعت النص لـ Instinct</button>
+    </div>
+  </section>
+
+  <!-- ============ الألعاب ============ -->
+  <section class="view" data-view="games" hidden>
+    <div id="gamesHome">
+      <p class="lead">راجع اللي ذاكرته. ٤ طرق للأسئلة، كلها من مكتبتك، وكل إجابة بتتسجل.</p>
+      <div class="game-grid" id="gameCards"></div>
+      <div class="card soft" id="gamesHint"></div>
+    </div>
+    <div id="gameStage" hidden></div>
+  </section>
+
+  <!-- ============ الإعدادات ============ -->
+  <section class="view" data-view="settings" hidden>
+    <div class="card">
+      <h3>اللغات</h3>
+      <p class="muted">كل لغة ليها مكتبتها لوحدها: كلمات وقواعد وجمل. مش بيتخلطوا مع بعض.</p>
+      <div class="lang-list" id="langList"></div>
+      <button class="btn ghost block" id="btnAddLang">ضيف لغة جديدة</button>
+    </div>
+
+    <div class="card">
+      <h3>مكتبتك</h3>
+      <div class="kv" id="settingsStats"></div>
+    </div>
+
+    <div class="card">
+      <h3>النسخ الاحتياطي</h3>
+      <p class="muted">المكتبة محفوظة على الموبايل بس. خد نسخة كل فترة عشان لو مسحت التطبيق أو غيّرت الموبايل.</p>
+      <button class="btn primary block" id="btnExportLang">صدّر اللغة دي كملف</button>
+      <button class="btn ghost block" id="btnExport">صدّر كل اللغات في ملف واحد</button>
+      <button class="btn ghost block" id="btnImport">استورد من ملف</button>
+      <input type="file" id="importInput" accept="application/json,.json" hidden>
+    </div>
+
+    <div class="card">
+      <h3>التثبيت على الموبايل</h3>
+      <ol class="steps">
+        <li>افتح الرابط في كروم.</li>
+        <li>دوس على النقط التلاتة فوق يمين.</li>
+        <li>اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</li>
+        <li>بعد كده هتلاقي التطبيق في الشير: شارك أي نص أو صورة واختار «كلماتي».</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h3>ذكاء اصطناعي اختياري (مفتاحك إنت)</h3>
+      <p class="muted">التطبيق شغّال عادي جدًا من غير مفتاح. لو حبيت التقسيم يبقى أذكى، والتصحيح يسامحك في الغلطات الصغيرة، ويجيب لك معنى عربي للكلمات لوحده، الصق مفتاح Gemini بتاعك هنا. المفتاح بيتحفظ على الموبايل بس ومش بيطلع منه لحاجة تانية.</p>
+      <input id="aiKey" class="inp" type="password" dir="ltr" placeholder="AIza…" autocomplete="off" spellcheck="false">
+      <div class="row">
+        <button class="btn ghost" id="aiClear">امسح المفتاح</button>
+        <button class="btn primary" id="aiSave">حفظ المفتاح</button>
+      </div>
+      <p class="hint" id="aiStatus">مفيش مفتاح: التقسيم بالقواعد المحلية.</p>
+    </div>
+
+    <div class="card">
+      <h3>منطقة الخطر</h3>
+      <p class="muted">المسح مفيش رجوع فيه، فصدّر نسخة الأول لو محتاجها.</p>
+      <button class="btn danger block" id="btnResetLang">امسح مكتبة اللغة اللي أنا فيها</button>
+      <button class="btn danger block" id="btnReset">امسح كل حاجة (كل اللغات)</button>
+    </div>
+
+    <p class="foot">كلماتي · مجاني بالكامل · من غير حساب · من غير إنترنت</p>
+  </section>
+</main>
+
+<nav class="tabbar" id="tabbar">
+  <button class="tab active" data-goto="library">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M8 7h7M8 11h5"/></svg>
+    <span>المكتبة</span>
+  </button>
+  <button class="tab" data-goto="add">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+    <span>إضافة</span>
+  </button>
+  <button class="tab" data-goto="games">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a4 4 0 0 1 3.9 4.9l-.7 3.2A2.6 2.6 0 0 1 15.7 17l-1.3-1.3a2 2 0 0 0-2.8 0L10.3 17a2.6 2.6 0 0 1-4.5-.9l-.7-3.2A4 4 0 0 1 7 8z"/><path d="M9 11.5v2M8 12.5h2M15.5 12h.01M17 13.5h.01"/></svg>
+    <span>راجع مذاكرتك</span>
+  </button>
+  <button class="tab" data-goto="settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
+    <span>الإعدادات</span>
+  </button>
+</nav>
+
+<!-- نافذة تعديل عنصر -->
+<div class="sheet-wrap" id="langWrap" hidden>
+  <div class="sheet-bg" id="langBg"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="langTitle">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="langTitle">ضيف لغة</h2>
+      <button class="icon-btn small" id="langClose" aria-label="إغلاق">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body" id="langBody"></div>
+  </div>
+</div>
+
+<div class="sheet-wrap" id="sheetWrap" hidden>
+  <div class="sheet-bg" id="sheetBg"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="sheetTitle">تعديل العنصر</h2>
+      <button class="icon-btn small" id="sheetClose" aria-label="إغلاق">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body" id="sheetBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>
