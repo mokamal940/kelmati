@@ -344,6 +344,28 @@ textarea{min-height:130px; line-height:1.7}
 .kv span{color:var(--muted)}
 .kv b{font-weight:800; font-variant-numeric:tabular-nums}
 .steps{margin:8px 0 0; padding-inline-start:20px; font-size:13.5px; color:var(--ink-2); line-height:1.9}
+
+/* ---------- لوحة التثبيت ---------- */
+.install{padding:14px 14px 16px}
+.install-head{display:flex; gap:12px; align-items:flex-start}
+.install-ico{width:40px; height:40px; border-radius:13px; background:var(--brand-soft); color:var(--brand); display:grid; place-items:center; flex:0 0 40px}
+.install-ico svg{width:22px; height:22px}
+.install-text h3{margin-bottom:2px}
+.install .steps{margin-top:12px}
+.install .btn{margin-top:12px}
+.apk-btn{gap:8px}
+.apk-btn svg{width:17px; height:17px}
+
+/* ---------- مساعدة مفتاح الذكاء الاصطناعي ---------- */
+.key-btn{gap:8px; margin-top:14px}
+.key-btn svg{width:17px; height:17px}
+.steps-box{margin-top:10px; border:1px dashed var(--line); border-radius:14px; padding:10px 12px; background:#fbfdfd}
+.steps-box summary{font-size:13.5px; font-weight:700; color:var(--brand); cursor:pointer; list-style:none}
+.steps-box summary::-webkit-details-marker{display:none}
+.steps-box summary::after{content:' +'; font-weight:800}
+.steps-box[open] summary::after{content:' –'}
+.steps-box .steps{margin-top:8px}
+.ltr{direction:ltr; unicode-bidi:isolate; display:inline-block; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px; background:#eef4f4; border-radius:6px; padding:0 5px}
 .foot{text-align:center; font-size:11.5px; color:#9aa9b6; margin:22px 0 4px}
 
 /* ---------- tabbar ---------- */

@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.mokamal940.kelmati",
+        "sha256_cert_fingerprints": ["B9:71:92:27:C1:79:A9:4F:4F:BA:DF:1E:7F:5F:17:0E:FE:2D:C8:1E:A4:5F:D7:14:B9:EA:46:B5:03:E2:A6:46"]
+      }
+    }]

@@ -736,6 +736,60 @@ async function handleInbox() {
 }
 
 
+/* ================= التثبيت على الموبايل ================= */
+let installPrompt = null;
+
+function isInstalled() {
+  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+
+// لوحة التثبيت: زرار واحد لو كروم عرض التثبيت، وإلا خطوات مرقّمة
+function renderInstallPanel() {
+  const panel = $('#installPanel');
+  if (!panel) return;
+  if (isInstalled()) { panel.hidden = true; return; }
+  panel.hidden = false;
+  const oneTap = $('#btnInstallNow');
+  const steps = $('#installSteps');
+  const sub = $('#installSub');
+  if (installPrompt) {
+    oneTap.hidden = false;
+    steps.hidden = true;
+    sub.textContent = 'دوسة واحدة وتلاقي الأيقونة على الشاشة.';
+  } else {
+    oneTap.hidden = true;
+    steps.hidden = false;
+    sub.textContent = 'زي أي تطبيق: أيقونة على الشاشة، وبيشتغل من غير إنترنت.';
+  }
+}
+
+function initInstall() {
+  renderInstallPanel();
+
+  // كروم بيبعت الحدث ده لما التطبيق يبقى قابل للتثبيت بضغطة
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installPrompt = e;
+    renderInstallPanel();
+  });
+
+  const oneTap = $('#btnInstallNow');
+  if (oneTap) oneTap.addEventListener('click', async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    try { await installPrompt.userChoice; } catch (e) { /* المستخدم قفل النافذة */ }
+    installPrompt = null;
+    renderInstallPanel();
+  });
+
+  window.addEventListener('appinstalled', () => {
+    installPrompt = null;
+    const panel = $('#installPanel');
+    if (panel) panel.hidden = true;
+    toast('تمام، كلماتي اتثبت على الشاشة');
+  });
+}
+
 /* ================= service worker ================= */
 function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
@@ -862,6 +916,11 @@ async function boot() {
     toast('اتمسح المفتاح');
   });
 
+  // زرار جيب المفتاح: بيفتح صفحة جوجل في تبويب جديد
+  $('#btnGetKey').addEventListener('click', () => {
+    window.open('https://aistudio.google.com/apikey', '_blank', 'noopener');
+  });
+
   // اللغة
   $('#langBtn').addEventListener('click', openLangSheet);
   $('#btnAddLang').addEventListener('click', openLangSheet);
@@ -933,6 +992,7 @@ async function boot() {
 
   // الـ service worker — بيسجّل بدري عشان يشتغل أوفلاين ويستقبل الشير
   registerServiceWorker();
+  initInstall();
 }
 
 document.addEventListener('DOMContentLoaded', boot);

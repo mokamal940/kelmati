@@ -45,6 +45,35 @@
 
   <!-- ============ المكتبة ============ -->
   <section class="view" data-view="library">
+
+    <!-- لوحة التثبيت: بتختفي لو التطبيق متثبت خلاص -->
+    <div class="card install" id="installPanel" hidden>
+      <div class="install-head">
+        <div class="install-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18.5h2"/><path d="M12 6v6M9.5 9.5 12 12l2.5-2.5"/></svg>
+        </div>
+        <div class="install-text">
+          <h3>ثبّت «كلماتي» على الموبايل</h3>
+          <p class="muted" id="installSub">زي أي تطبيق: أيقونة على الشاشة، وبيشتغل من غير إنترنت.</p>
+        </div>
+      </div>
+
+      <button class="btn primary block" id="btnInstallNow" hidden>ثبّت دلوقتي بضغطة</button>
+
+      <ol class="steps" id="installSteps">
+        <li>افتح الصفحة دي من كروم على الأندرويد.</li>
+        <li>دوس على النقط التلاتة (⋮) اللي فوق يمين.</li>
+        <li>اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</li>
+        <li>بعد التثبيت، شارك أي نص أو صورة من أي تطبيق واختار «كلماتي».</li>
+      </ol>
+
+      <a class="btn ghost block apk-btn" id="apkLink" href="https://github.com/mokamal940/kelmati/releases/latest/download/kelmati.apk" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10M8 10.5l4 4 4-4"/><path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>
+        نزّل ملف APK (أندرويد)
+      </a>
+      <p class="hint">ملف الـ APK بيتثبّت من غير جوجل بلاي: نزّله وافتحه ووافق على التثبيت. لو مش عارف، التثبيت من كروم أسهل.</p>
+    </div>
+
     <div class="stats" id="statsRow"></div>
 
     <div class="searchbar">
@@ -217,6 +246,21 @@ I have lived here for five years."></textarea>
         <button class="btn primary" id="aiSave">حفظ المفتاح</button>
       </div>
       <p class="hint" id="aiStatus">مفيش مفتاح: التقسيم بالقواعد المحلية.</p>
+
+      <!-- مساعدة المفتاح: زرار بيفتح صفحة جوجل + خطوات مختصرة -->
+      <button class="btn ghost block key-btn" id="btnGetKey">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 7h6v6"/><path d="M20 7 11 16"/><path d="M9 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></svg>
+        إزاي أجيب مفتاح مجاني؟
+      </button>
+      <details class="steps-box">
+        <summary>٤ خطوات بالمختصر</summary>
+        <ol class="steps">
+          <li>افتح الصفحة اللي فتحتلك بنفس حساب جوجل اللي بتستخدمه عادةً.</li>
+          <li>دوس على الزرار الأزرق «Create API key».</li>
+          <li>انسخ المفتاح اللي هيظهرلك، وبيبدأ بـ <code dir="ltr" class="ltr">AIza</code>.</li>
+          <li>ارجع هنا، الصقه في الخانة اللي فوق، ودوس «حفظ المفتاح».</li>
+        </ol>
+      </details>
     </div>
 
     <div class="card">
