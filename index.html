@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="كلماتي">
-<link rel="stylesheet" href="./css/styles.css?v=2.5.0">
+<link rel="stylesheet" href="./css/styles.css?v=2.6.0">
 </head>
 <body>
 
@@ -192,7 +192,6 @@ I have lived here for five years."></textarea>
       </div>
       <div id="previewList" class="preview-list"></div>
       <button class="btn primary block" id="previewSave">حفظ الكل في المكتبة</button>
-      <button class="btn ghost block" id="previewSend">التقسيم غلط؟ ابعت النص لـ Instinct</button>
     </div>
   </section>
 
@@ -213,6 +212,12 @@ I have lived here for five years."></textarea>
       <h3>خطة مذاكرتك</h3>
       <div id="planSummary"></div>
       <button class="btn primary block" id="btnEditPlan">عدّل خطتك</button>
+    </div>
+    <div class="card">
+      <h3>النطق</h3>
+      <p class="muted">جرّب صوت النطق الإنجليزي على موبايلك.</p>
+      <button class="btn primary block" id="btnTtsTest">🔊 جرّب النطق</button>
+      <p class="hint" id="ttsStatus"></p>
     </div>
     <div class="card">
       <h3>اللغات</h3>
@@ -301,7 +306,7 @@ I have lived here for five years."></textarea>
   </button>
 </nav>
 
-<!-- نافذة تعديل عنصر -->
+<!-- نافذة عرض عنصر -->
 <div class="sheet-wrap" id="langWrap" hidden>
   <div class="sheet-bg" id="langBg"></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="langTitle">
@@ -321,7 +326,7 @@ I have lived here for five years."></textarea>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <div class="sheet-handle"></div>
     <div class="sheet-head">
-      <h2 id="sheetTitle">تعديل العنصر</h2>
+      <h2 id="sheetTitle">الكلمة</h2>
       <button class="icon-btn small" id="sheetClose" aria-label="إغلاق">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
@@ -346,6 +351,6 @@ I have lived here for five years."></textarea>
 
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="./js/app.js?v=2.5.0"></script>
+<script type="module" src="./js/app.js?v=2.6.0"></script>
 </body>
 </html>

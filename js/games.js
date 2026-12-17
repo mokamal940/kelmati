@@ -1,5 +1,5 @@
 // games.js — أربع ألعاب بتشتغل من مكتبة المستخدم، بدون أي خدمة خارجية.
-import { EMOJI_DECK } from './seed.js?v=2.5.0';
+import { EMOJI_DECK } from './seed.js?v=2.6.0';
 
 const MAX_Q = 10;
 
@@ -76,21 +76,60 @@ function shuffle(a) {
 
 function sample(a, n) { return shuffle(a).slice(0, n); }
 
-function speak(text, speechLang) {
+// النطق: متصفحات كروم/بريف على أندرويد حساسة — cancel() قبل speak() مباشرة
+// ممكن يلغي النطق الجديد، والـutterance لو مفيش مرجع ليه ممكن يضيع.
+// عشان كده: منلغي إلا لو في صوت شغال فعلًا، ونستنى لحظة، ونحتفظ بمرجع،
+// ونعمل resume() جوه نفس لمسة المستخدم.
+let _utt = null;
+let _voicesReady = false;
+function primeVoices() {
   try {
     if (!('speechSynthesis' in window)) return;
-    const clean = String(text || '').replace(/[()]/g, '').trim();
-    if (!clean) return;
-    const u = new SpeechSynthesisUtterance(clean);
-    u.lang = speechLang || 'en-US';
-    // الجمل أبطأ سنة من الكلمة الواحدة عشان النطق يتلقط
-    u.rate = clean.split(/\s+/).length > 3 ? 0.85 : 0.9;
-    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-    const enVoice = voices.find((v) => /^en[-_]/i.test(v.lang || ''));
-    if (enVoice && /^en/i.test(u.lang)) u.voice = enVoice;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(u);
+    const load = () => { _voicesReady = window.speechSynthesis.getVoices().length > 0; };
+    load();
+    window.speechSynthesis.addEventListener && window.speechSynthesis.addEventListener('voiceschanged', load);
   } catch (e) { /* ignore */ }
+}
+primeVoices();
+function pickVoice(lang) {
+  try {
+    const voices = window.speechSynthesis.getVoices() || [];
+    const want = (lang || 'en-US').toLowerCase();
+    return voices.find((v) => (v.lang || '').toLowerCase() === want)
+      || voices.find((v) => (v.lang || '').toLowerCase().startsWith('en-us'))
+      || voices.find((v) => /^en[-_]/i.test(v.lang || ''))
+      || null;
+  } catch (e) { return null; }
+}
+function speak(text, speechLang) {
+  try {
+    if (!('speechSynthesis' in window)) return false;
+    const clean = String(text || '').replace(/[()]/g, '').trim();
+    if (!clean) return false;
+    const synth = window.speechSynthesis;
+    const utter = () => {
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = speechLang || 'en-US';
+      u.rate = clean.split(/\s+/).length > 3 ? 0.85 : 0.9;
+      u.pitch = 1;
+      u.volume = 1;
+      const v = pickVoice(u.lang);
+      if (v && /^en/i.test(u.lang)) u.voice = v;
+      _utt = u; // مرجع ثابت عشان المتصفح ما يرميهوش قبل ما ينطق
+      u.onend = u.onerror = () => { if (_utt === u) _utt = null; };
+      try { synth.resume(); } catch (e) {}
+      synth.speak(u);
+      // بريف/كروم ساعات بيعلّق في حالة paused — صحّيه بعد لحظة
+      setTimeout(() => { try { if (synth.paused) synth.resume(); } catch (e) {} }, 120);
+    };
+    if (synth.speaking || synth.pending) {
+      synth.cancel();
+      setTimeout(utter, 80); // ما تنطقش في نفس لحظة الإلغاء
+    } else {
+      utter(); // جوه لمسة المستخدم مباشرة
+    }
+    return true;
+  } catch (e) { return false; }
 }
 
 /* ---------- تعريف الألعاب ---------- */
@@ -229,7 +268,7 @@ function buildMixed(items, max = 8) {
 
 /* ---------- التشغيل ---------- */
 export function startGame(root, gameId, ctx) {
-  const { items, onAnswer, onExit, grade, lang, count, title } = ctx;
+  const { items, onAnswer, onExit, grade, lang, count, title, onToggleSave, isSaved } = ctx;
   const speechLang = (lang && lang.speech) || 'en-US';
   let qs = [];
   let total = 0;
@@ -254,10 +293,19 @@ export function startGame(root, gameId, ctx) {
     onclick: () => { root.innerHTML = ''; root.hidden = true; onExit(); } });
   const titleEl = h('div', { class: 'stage-title' }, h('b', { text: titles[gameId] || 'لعبة' }), h('span', { text: '' }));
   const scoreEl = h('div', { class: 'score-chip', text: '✓ ٠' });
+  const saveBtn = h('button', { class: 'icon-btn save-btn', type: 'button', 'aria-label': 'احفظ في كلماتي', text: '🔖' });
+  saveBtn.addEventListener('click', () => {
+    const q = qs[idx];
+    if (!q || !q.itemId || typeof onToggleSave !== 'function') return;
+    Promise.resolve(onToggleSave(q.itemId)).then((saved) => {
+      saveBtn.textContent = saved ? '⭐' : '🔖';
+      saveBtn.classList.toggle('saved', !!saved);
+    });
+  });
   const prog = h('i');
   const body = h('div', { class: 'stage-body' });
   stage.append(
-    h('div', { class: 'stage-top' }, exitBtn, titleEl, scoreEl),
+    h('div', { class: 'stage-top' }, exitBtn, titleEl, saveBtn, scoreEl),
     h('div', { class: 'stage-progress' }, prog),
     body
   );
@@ -296,6 +344,10 @@ export function startGame(root, gameId, ctx) {
     updateTop();
     body.innerHTML = '';
     const q = qs[idx];
+    const savedNow = !!(q && q.itemId && typeof isSaved === 'function' && isSaved(q.itemId));
+    saveBtn.textContent = savedNow ? '⭐' : '🔖';
+    saveBtn.classList.toggle('saved', savedNow);
+    saveBtn.hidden = !(q && q.itemId);
     if (q.kind === 'type') renderType(q);
     else if (q.kind === 'choice') renderChoice(q);
     else if (q.kind === 'order') renderOrder(q);
