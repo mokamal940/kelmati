@@ -6,6 +6,7 @@ import { gameDefs, startGame, speak } from './games.js';
 import { ocrImage } from './ocr.js';
 import { aiSplit, aiGrade, aiCheck, aiGloss } from './ai.js';
 import { installMohamedWords } from './mohamed-words.js';
+import { installGrammarSentences } from './grammar-sentences.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -16,6 +17,7 @@ const state = {
   langId: db.DEFAULT_LANG,
   view: 'library',
   filter: 'all',
+  situation: 'all',
   query: '',
   pending: [],
   manualType: 'word',
@@ -55,6 +57,8 @@ function newItem(fields) {
     source: fields.source || 'manual',
     level: fields.level || (state.plan && state.plan.level) || 'A1',
     topic: fields.topic || '',
+    situation: fields.situation || '',
+    grammar: fields.grammar || '',
     createdAt: now,
     updatedAt: now,
     stats: { seen: 0, right: 0, wrong: 0 }
@@ -100,10 +104,18 @@ function go(view) {
 }
 
 /* ================= المكتبة ================= */
+const LEVEL_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1'];
+function planLevelItems(items = state.items) {
+  const level = state.plan && state.plan.level;
+  if (!level) return items;
+  const max = LEVEL_ORDER.indexOf(level);
+  // محتوى المستوى الحالي واللي قبله، والأعلى مخفي لحد ما المستوى يتغير
+  return items.filter((it) => !it.level || LEVEL_ORDER.indexOf(it.level) <= max);
+}
 function renderStats() {
   const c = { word: 0, rule: 0, sentence: 0 };
   let due = 0;
-  for (const it of state.items) {
+  for (const it of planLevelItems()) {
     c[it.type] = (c[it.type] || 0) + 1;
     if (it.stats && it.stats.wrong > 0) due++;
   }
@@ -116,16 +128,30 @@ function renderStats() {
 
 function filteredItems() {
   const q = state.query.trim().toLowerCase();
-  return state.items.filter((it) => {
+  return planLevelItems().filter((it) => {
     if (state.filter !== 'all' && it.type !== state.filter) return false;
+    if (state.situation !== 'all' && (it.situation || it.topic || '') !== state.situation) return false;
     if (!q) return true;
     return (it.text || '').toLowerCase().includes(q) || (it.meaning || '').toLowerCase().includes(q);
   });
 }
 
+function renderSituationChips() {
+  const box = $('#situationChips');
+  if (!box) return;
+  const cats = [...new Set(planLevelItems().map((it) => it.situation || it.topic).filter(Boolean))];
+  if (state.situation !== 'all' && !cats.includes(state.situation)) state.situation = 'all';
+  box.innerHTML = ['all', ...cats].map((c) =>
+    `<button class="chip ${state.situation === c ? 'active' : ''}" data-situation="${escapeAttr(c)}">${c === 'all' ? 'كل المواقف' : escapeHtml(c)}</button>`).join('');
+  $$('#situationChips .chip').forEach((chip) => chip.addEventListener('click', () => {
+    state.situation = chip.dataset.situation;
+    renderLibrary();
+  }));
+}
 function renderLibrary() {
   renderToday();
   renderStats();
+  renderSituationChips();
   const list = $('#itemList');
   const empty = $('#libraryEmpty');
   const rows = filteredItems();
@@ -488,7 +514,7 @@ function loadPlan() {
 function savePlan(plan) {
   state.plan = plan;
   try { localStorage.setItem('kelmatiPlan', JSON.stringify(plan)); } catch (e) { /* ignore */ }
-  renderToday(); renderPlanSummary();
+  renderToday(); renderPlanSummary(); renderLibrary();
 }
 function planMinutes() {
   const p = state.plan;
@@ -598,7 +624,7 @@ function renderGamesHome() {
   renderToday();
   const box = $('#gameCards');
   box.innerHTML = '';
-  const defs = gameDefs(state.items, currentLang());
+  const defs = gameDefs(planLevelItems(), currentLang());
   for (const g of defs) {
     const ok = g.count >= g.need;
     const card = document.createElement('button');
@@ -624,8 +650,7 @@ function runGame(id, opts = {}) {
   const stage = $('#gameStage');
   stage.hidden = false;
   state.lastGame = id;
-  const level = state.plan && state.plan.level;
-  const levelItems = level ? state.items.filter((it) => !it.level || it.level === level) : state.items;
+  const levelItems = planLevelItems();
   startGame(stage, id, {
     items: levelItems.length >= 4 ? levelItems : state.items,
     count: opts.count,
@@ -1115,7 +1140,7 @@ async function boot() {
     state.items = everything.filter((it) => (it.lang || db.DEFAULT_LANG) === state.langId);
     state.aiKey = (await db.getMeta('aiKey', '')) || '';
     renderLangPill();
-    const added = await installMohamedWords(db, newItem);
+    const added = (await installMohamedWords(db, newItem)) + (await installGrammarSentences(db, newItem));
     if (added && state.langId === 'en') {
       state.items = (await db.allItems()).filter((it) => (it.lang || db.DEFAULT_LANG) === 'en');
     }
