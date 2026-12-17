@@ -1,5 +1,5 @@
 // games.js — أربع ألعاب بتشتغل من مكتبة المستخدم، بدون أي خدمة خارجية.
-import { EMOJI_DECK } from './seed.js?v=2.4.0';
+import { EMOJI_DECK } from './seed.js?v=2.5.0';
 
 const MAX_Q = 10;
 
@@ -79,9 +79,15 @@ function sample(a, n) { return shuffle(a).slice(0, n); }
 function speak(text, speechLang) {
   try {
     if (!('speechSynthesis' in window)) return;
-    const u = new SpeechSynthesisUtterance(String(text).replace(/[()]/g, ''));
+    const clean = String(text || '').replace(/[()]/g, '').trim();
+    if (!clean) return;
+    const u = new SpeechSynthesisUtterance(clean);
     u.lang = speechLang || 'en-US';
-    u.rate = 0.9;
+    // الجمل أبطأ سنة من الكلمة الواحدة عشان النطق يتلقط
+    u.rate = clean.split(/\s+/).length > 3 ? 0.85 : 0.9;
+    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+    const enVoice = voices.find((v) => /^en[-_]/i.test(v.lang || ''));
+    if (enVoice && /^en/i.test(u.lang)) u.voice = enVoice;
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(u);
   } catch (e) { /* ignore */ }
@@ -308,6 +314,8 @@ export function startGame(root, gameId, ctx) {
       (note ? '<small>' + escapeHtml(note) + '</small>' : '');
     nextBtn.hidden = false;
     nextBtn.focus({ preventScroll: true });
+    // الإجابة الصح تتنطق لوحدها: كلمة في الاختيارات/الكتابة، وجملة كاملة في الترتيب
+    if (ok) speak(q.speakText || q.answer, speechLang);
   }
 
   /* --- سؤال كتابة --- */
@@ -479,6 +487,7 @@ export function startGame(root, gameId, ctx) {
         if (!selected || card.classList.contains('done')) return;
         const ok = selected.dataset.word === card.dataset.word;
         if (ok) {
+          speak(p.word, speechLang);
           selected.classList.add('done');
           card.classList.add('done');
           selected = null;
