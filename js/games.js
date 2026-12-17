@@ -1,5 +1,5 @@
 // games.js — أربع ألعاب بتشتغل من مكتبة المستخدم، بدون أي خدمة خارجية.
-import { EMOJI_DECK } from './seed.js?v=2.6.0';
+import { EMOJI_DECK } from './seed.js?v=2.6.1';
 
 const MAX_Q = 10;
 
@@ -470,7 +470,8 @@ export function startGame(root, gameId, ctx) {
         chip.addEventListener('click', () => {
           if (done) return;
           chosen.splice(pos, 1);
-          poolLine.querySelectorAll('.wchip')[c.i].classList.remove('used');
+          // نرجّع نفس الشريحة اللي اتختارت (الترتيب مبعتر، فالمؤشر الأصلي مش مكانها في الشاشة)
+          if (c.el) c.el.classList.remove('used');
           redraw();
         });
         answerLine.appendChild(chip);
@@ -480,6 +481,7 @@ export function startGame(root, gameId, ctx) {
 
     chips.forEach((c) => {
       const chip = h('button', { class: 'wchip', text: c.w });
+      c.el = chip; // كل شريحة مربوطة بعنصرها، فالكلمات المكررة ما تتلخبطش
       chip.addEventListener('click', () => {
         if (done || chip.classList.contains('used')) return;
         chip.classList.add('used');
