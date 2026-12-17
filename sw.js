@@ -1,5 +1,5 @@
 // sw.js — يخلي التطبيق يشتغل أوفلاين، وبيستقبل الشير من أي تطبيق تاني.
-const VERSION = '1.2.0';
+const VERSION = '2.0.0';
 const SHELL = 'kelmati-shell-' + VERSION;
 const RUNTIME = 'kelmati-runtime-' + VERSION;
 
@@ -15,6 +15,7 @@ const ASSETS = [
   './js/seed.js',
   './js/ocr.js',
   './js/ai.js',
+  './js/mohamed-words.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png'

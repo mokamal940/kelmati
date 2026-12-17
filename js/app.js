@@ -5,6 +5,7 @@ import { SEED_ITEMS } from './seed.js';
 import { gameDefs, startGame, speak } from './games.js';
 import { ocrImage } from './ocr.js';
 import { aiSplit, aiGrade, aiCheck, aiGloss } from './ai.js';
+import { installMohamedWords } from './mohamed-words.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -973,6 +974,10 @@ async function boot() {
     state.items = everything.filter((it) => (it.lang || db.DEFAULT_LANG) === state.langId);
     state.aiKey = (await db.getMeta('aiKey', '')) || '';
     renderLangPill();
+    const added = await installMohamedWords(db, newItem);
+    if (added && state.langId === 'en') {
+      state.items = (await db.allItems()).filter((it) => (it.lang || db.DEFAULT_LANG) === 'en');
+    }
   } catch (e) {
     console.error('db failed', e);
     toast('التخزين مش شغال في المتصفح ده');
