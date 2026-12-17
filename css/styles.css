@@ -268,3 +268,19 @@ textarea{min-height:130px;line-height:1.7}
   padding:13px 16px;border-radius:16px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:700;
   text-align:center;box-shadow:var(--shadow-lg);animation:fade .18s ease}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Phase 2: plan, busy day, speaker buttons */
+.brand{background:none;border:0;padding:0;text-align:right;cursor:pointer}
+.today h3{font-size:17px}
+.btn.busy{background:var(--accent);border-color:var(--accent);color:#3a2703;font-weight:800}
+.choice-wrap{display:flex;gap:8px;align-items:stretch}
+.choice-wrap .choice{flex:1}
+.choice-label{flex:1}
+.speak-btn{flex:0 0 52px;width:52px;min-height:52px;border-radius:16px;display:grid;place-items:center;
+  background:var(--brand-soft);color:var(--brand-ink);border:1px solid var(--line)}
+.speak-btn svg{width:23px;height:23px}
+.speak-btn:active{transform:scale(.94)}
+.q .speak-btn{margin:12px auto 0}
+.pcard{position:relative}
+.pcard .speak-btn{position:absolute;inset-inline-end:6px;bottom:6px;width:40px;min-height:40px;flex-basis:40px;border-radius:12px}
+.pcard .speak-btn svg{width:19px;height:19px}

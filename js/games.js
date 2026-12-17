@@ -134,11 +134,17 @@ export function gameDefs(items, lang) {
 }
 
 /* ---------- بناء الأسئلة ---------- */
-function buildWriteWord(items) {
+function weakScore(it) { const s = it.stats || {}; return (s.wrong || 0) * 2 - (s.right || 0) + ((s.seen || 0) === 0 ? 1 : 0); }
+function ordered(pool, weakFirst) {
+  const r = shuffle(pool);
+  if (weakFirst) r.sort((a, b) => weakScore(b) - weakScore(a));
+  return r;
+}
+function buildWriteWord(items, max = MAX_Q, weakFirst = false) {
   const pool = items.filter((i) => i.type === 'word' && i.text && (i.meaning || i.example));
   const qs = [];
-  for (const it of shuffle(pool)) {
-    if (qs.length >= MAX_Q) break;
+  for (const it of ordered(pool, weakFirst)) {
+    if (qs.length >= max) break;
     let prompt = '';
     let sub = '';
     if (it.meaning) {
@@ -165,11 +171,11 @@ function buildSentence(items) {
   return qs;
 }
 
-function buildChoice(items) {
+function buildChoice(items, max = MAX_Q, weakFirst = false) {
   const pool = items.filter((i) => i.text && (i.meaning || i.example));
   const qs = [];
-  for (const it of shuffle(pool)) {
-    if (qs.length >= MAX_Q) break;
+  for (const it of ordered(pool, weakFirst)) {
+    if (qs.length >= max) break;
     const askMeaning = !!it.meaning && Math.random() < 0.5;
     if (askMeaning) {
       const others = sample(pool.filter((x) => x.id !== it.id && x.text && norm(x.text) !== norm(it.text)), 3);
@@ -198,9 +204,27 @@ function buildPairs(items, lang) {
   return rounds;
 }
 
+// درس/مراجعة مختلطة: اختيارات + كتابة، الأضعف والمستحق الأول
+function buildMixed(items, max = 8) {
+  const choice = buildChoice(items, max, true);
+  const write = buildWriteWord(items, max, true);
+  const qs = []; const used = new Set();
+  let ci = 0, wi = 0;
+  while (qs.length < max && (ci < choice.length || wi < write.length)) {
+    // كل ٣ أسئلة: اتنين اختيارات وواحد كتابة
+    const takeWrite = qs.length % 3 === 2 && wi < write.length;
+    const q = takeWrite ? write[wi++] : (ci < choice.length ? choice[ci++] : write[wi++]);
+    if (!q) break;
+    if (used.has(q.itemId)) continue;
+    used.add(q.itemId); qs.push(q);
+  }
+  return qs;
+}
+
 /* ---------- التشغيل ---------- */
 export function startGame(root, gameId, ctx) {
-  const { items, onAnswer, onExit, grade, lang } = ctx;
+  const { items, onAnswer, onExit, grade, lang, count, title } = ctx;
+  const speechLang = (lang && lang.speech) || 'en-US';
   let qs = [];
   let total = 0;
 
@@ -208,8 +232,9 @@ export function startGame(root, gameId, ctx) {
   else if (gameId === 'sentence') qs = buildSentence(items);
   else if (gameId === 'choice') qs = buildChoice(items);
   else if (gameId === 'pictures') qs = buildPairs(items, lang);
+  else if (gameId === 'mixed') qs = buildMixed(items, count || 8);
 
-  const titles = { 'write-word': 'اكتب الكلمة', sentence: 'رتّب الجملة', choice: 'اختار الصح', pictures: 'طابق الصورة' };
+  const titles = { 'write-word': 'اكتب الكلمة', sentence: 'رتّب الجملة', choice: 'اختار الصح', pictures: 'طابق الصورة', mixed: title || 'مراجعة مختلطة' };
 
   let idx = 0;
   let right = 0;
@@ -252,6 +277,14 @@ export function startGame(root, gameId, ctx) {
     prog.style.width = Math.round((done / total) * 100) + '%';
   }
 
+  const SPEAKER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18 6a8.5 8.5 0 0 1 0 12"/></svg>';
+  function speakBtn(text) {
+    const b = h('button', { class: 'speak-btn', type: 'button', 'aria-label': 'اسمع النطق: ' + text, html: SPEAKER });
+    b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); speak(text, speechLang); });
+    return b;
+  }
+  const hasLatin = (s) => /[A-Za-z]/.test(String(s || ''));
+
   function next() {
     if (idx >= total) return finish();
     updateTop();
@@ -285,6 +318,7 @@ export function startGame(root, gameId, ctx) {
       h('div', { class: 'q-big' + (q.ltr ? ' ltr' : ''), text: q.prompt }),
       h('div', { class: 'q-hint', text: letters.join(' ') })
     );
+    if (hasLatin(q.prompt)) qBox.appendChild(speakBtn(q.prompt.replace(/______/g, '')));
     const input = h('input', { type: 'text', dir: 'ltr', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'اكتب هنا…' });
     const fb = h('div', { class: 'feedback' });
     const nextBtn = h('button', { class: 'btn primary block', text: 'اللي بعده', hidden: true, onclick: () => { idx++; next(); } });
@@ -324,6 +358,7 @@ export function startGame(root, gameId, ctx) {
       h('div', { class: 'q-label', text: q.sub }),
       h('div', { class: 'q-big' + (q.ltr ? ' ltr' : ''), text: q.prompt })
     );
+    if (hasLatin(q.prompt)) qBox.appendChild(speakBtn(q.prompt.replace(/______/g, '')));
     const list = h('div', { class: 'choices' });
     const fb = h('div', { class: 'feedback' });
     const nextBtn = h('button', { class: 'btn primary block', text: 'اللي بعده', hidden: true, onclick: () => { idx++; next(); } });
@@ -332,20 +367,22 @@ export function startGame(root, gameId, ctx) {
     q.options.forEach((o, i) => {
       const b = h('button', { class: 'choice' + (o.ltr ? ' ltr' : '') },
         h('span', { class: 'k', text: letters[i] || '' }),
-        h('span', { text: o.label })
+        h('span', { class: 'choice-label', text: o.label })
       );
       b.addEventListener('click', () => {
         if (done) return;
         done = true;
-        list.querySelectorAll('button').forEach((x) => (x.disabled = true));
+        list.querySelectorAll('.choice').forEach((x) => (x.disabled = true));
         b.classList.add(o.correct ? 'ok' : 'bad');
         if (!o.correct) {
-          const rightBtn = [...list.querySelectorAll('button')][q.options.findIndex((x) => x.correct)];
+          const rightBtn = [...list.querySelectorAll('.choice')][q.options.findIndex((x) => x.correct)];
           rightBtn && rightBtn.classList.add('ok');
         }
         answered(q, o.correct, fb, nextBtn);
       });
-      list.appendChild(b);
+      const wrap = h('div', { class: 'choice-wrap' }, b);
+      if (hasLatin(o.label)) wrap.appendChild(speakBtn(o.label));
+      list.appendChild(wrap);
     });
     body.append(qBox, list, fb, h('div', { class: 'stage-foot' }, nextBtn));
   }
@@ -437,6 +474,7 @@ export function startGame(root, gameId, ctx) {
 
     words.forEach((p) => {
       const card = h('button', { class: 'pcard', text: p.word, 'data-word': p.word });
+      card.appendChild(speakBtn(p.word));
       card.addEventListener('click', () => {
         if (!selected || card.classList.contains('done')) return;
         const ok = selected.dataset.word === card.dataset.word;

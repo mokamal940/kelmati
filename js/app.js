@@ -22,7 +22,8 @@ const state = {
   editing: null,
   sharedImage: null,
   lastGame: null,
-  aiKey: ''
+  aiKey: '',
+  plan: null
 };
 
 /* ================= أدوات ================= */
@@ -52,6 +53,7 @@ function newItem(fields) {
     note: fields.note || '',
     confidence: fields.confidence ?? 1,
     source: fields.source || 'manual',
+    level: fields.level || (state.plan && state.plan.level) || 'A1',
     createdAt: now,
     updatedAt: now,
     stats: { seen: 0, right: 0, wrong: 0 }
@@ -121,6 +123,7 @@ function filteredItems() {
 }
 
 function renderLibrary() {
+  renderToday();
   renderStats();
   const list = $('#itemList');
   const empty = $('#libraryEmpty');
@@ -143,7 +146,7 @@ function renderLibrary() {
   for (const it of rows) {
     const badgeTxt = it.type === 'word' ? 'ك' : it.type === 'rule' ? 'ق' : 'ج';
     const stats = it.stats || { seen: 0, right: 0, wrong: 0 };
-    const metaBits = [`<span>${dateLabel(it.createdAt)}</span>`];
+    const metaBits = [];
     if (stats.right) metaBits.push(`<span class="good">صح ${stats.right}</span>`);
     if (stats.wrong) metaBits.push(`<span class="warn">غلط ${stats.wrong}</span>`);
 
@@ -155,7 +158,7 @@ function renderLibrary() {
       <span class="item-main">
         <span class="item-en">${escapeHtml(it.text)}</span>
         ${it.meaning ? `<span class="item-ar">${escapeHtml(it.meaning)}</span>` : ''}
-        <span class="item-meta">${metaBits.join('<i class="dot"></i>')}</span>
+        ${metaBits.length ? `<span class="item-meta">${metaBits.join('<i class="dot"></i>')}</span>` : ''}
       </span>
       <span class="item-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></span>`;
     card.addEventListener('click', () => openSheet(it.id));
@@ -470,8 +473,128 @@ function setPane(name) {
   $$('.pane').forEach((p) => { p.hidden = p.dataset.pane !== name; });
 }
 
+
+/* ================= خطة المذاكرة ================= */
+const PLAN_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1'];
+const PLAN_MINUTES = [5, 10, 15, 30, 60];
+const PLAN_PURPOSES = [
+  ['work', 'شغل'], ['study', 'دراسة'], ['travel', 'سفر'],
+  ['daily', 'حياة يومية'], ['exam', 'امتحان / شهادة'], ['fun', 'متعة وهواية']
+];
+function loadPlan() {
+  try { return JSON.parse(localStorage.getItem('kelmatiPlan') || 'null'); } catch (e) { return null; }
+}
+function savePlan(plan) {
+  state.plan = plan;
+  try { localStorage.setItem('kelmatiPlan', JSON.stringify(plan)); } catch (e) { /* ignore */ }
+  renderToday(); renderPlanSummary();
+}
+function planMinutes() {
+  const p = state.plan;
+  if (!p) return 15;
+  return p.minutes === 'more' ? 90 : (Number(p.minutes) || 15);
+}
+function planLabel() {
+  const p = state.plan;
+  if (!p) return 'لسه ما اخترتش خطة';
+  const mins = p.minutes === 'more' ? 'أكتر من ساعة' : planMinutes() + ' دقيقة';
+  const purpose = (PLAN_PURPOSES.find((x) => x[0] === p.purpose) || [])[1] || '';
+  return `مستوى ${p.level} · ${mins} في اليوم${purpose ? ' · عشان ' + purpose : ''}`;
+}
+function renderPlanSummary() {
+  const el = $('#planSummary');
+  if (el) el.innerHTML = `<p class="muted">${escapeHtml(planLabel())}</p>`;
+}
+function renderToday() {
+  const mins = planMinutes();
+  const level = state.plan ? state.plan.level : 'A1';
+  const html = `
+    <h3>درس النهاردة</h3>
+    <p class="muted">${escapeHtml(planLabel())}</p>
+    <button class="btn primary block" data-today="normal">ابدأ درسك العادي (${mins >= 90 ? 'أكتر من ساعة' : mins + ' دقيقة'})</button>
+    <button class="btn busy block" data-today="busy">يومي مضغوط — مراجعة سريعة ٥ دقايق</button>
+    <p class="hint">المراجعة السريعة بتجيب أضعف كلماتك والمستحقة الأول، عشان ما تبعدش عن اللغة.</p>`;
+  for (const id of ['#todayCard', '#todayCardGames']) {
+    const el = $(id);
+    if (!el) continue;
+    el.innerHTML = html;
+    el.querySelector('[data-today="normal"]').addEventListener('click', () => startToday(false));
+    el.querySelector('[data-today="busy"]').addEventListener('click', () => startToday(true));
+  }
+}
+function questionsForMinutes(mins) {
+  if (mins <= 5) return 8;
+  if (mins <= 10) return 12;
+  if (mins <= 15) return 16;
+  if (mins <= 30) return 24;
+  return 30;
+}
+function startToday(busy) {
+  go('games');
+  const mins = busy ? 5 : planMinutes();
+  runGame('mixed', {
+    count: questionsForMinutes(mins),
+    title: busy ? 'مراجعة سريعة — يوم مضغوط' : 'درس النهاردة'
+  });
+}
+function openPlanSheet() {
+  const body = $('#planBody');
+  const cur = state.plan || { level: 'A1', minutes: 15, purpose: 'daily' };
+  let level = cur.level, minutes = cur.minutes, purpose = cur.purpose;
+  const chip = (group, val, label, active) =>
+    `<button class="chip ${active ? 'active' : ''}" data-plan-${group}="${val}">${label}</button>`;
+  body.innerHTML = `
+    <p class="muted">اختار مستواك ووقتك وهدفك، وهنظبط درسك اليومي على كده. تقدر تعدّلها أي وقت من الإعدادات.</p>
+    <label class="lbl">مستواك الحالي</label>
+    <div class="chips tight" id="planLevels">${PLAN_LEVELS.map((l) => chip('level', l, l, l === level)).join('')}</div>
+    <label class="lbl">فاضي قد إيه في اليوم؟</label>
+    <div class="chips tight" id="planMinutes">
+      ${PLAN_MINUTES.map((m) => chip('minutes', m, m === 60 ? 'ساعة' : m + ' دقيقة', String(minutes) === String(m))).join('')}
+      ${chip('minutes', 'more', 'أكتر من ساعة', minutes === 'more')}
+      ${chip('minutes', 'custom', 'عدد تاني…', !PLAN_MINUTES.includes(Number(minutes)) && minutes !== 'more')}
+    </div>
+    <div class="field" id="planCustomWrap" hidden>
+      <label>اكتب عدد الدقايق اللي متاح ليك</label>
+      <input id="planCustom" type="number" min="1" max="600" inputmode="numeric" dir="ltr" value="${PLAN_MINUTES.includes(Number(minutes)) || minutes === 'more' ? '' : minutes}">
+    </div>
+    <label class="lbl">بتذاكر عشان إيه؟</label>
+    <div class="chips tight" id="planPurposes">${PLAN_PURPOSES.map(([v, l]) => chip('purpose', v, l, v === purpose)).join('')}</div>
+    <div class="sheet-actions">
+      <button class="btn ghost" id="planCancel">مش دلوقتي</button>
+      <button class="btn primary" id="planSave">احفظ خطتي</button>
+    </div>`;
+  const customWrap = $('#planCustomWrap', body);
+  const syncCustom = () => { customWrap.hidden = minutes !== 'custom'; };
+  syncCustom();
+  const wire = (sel, attr, set) => $$(sel + ' .chip', body).forEach((c) => c.addEventListener('click', () => {
+    set(c.dataset[attr]);
+    $$(sel + ' .chip', body).forEach((x) => x.classList.toggle('active', x === c));
+    syncCustom();
+  }));
+  wire('#planLevels', 'planLevel', (v) => { level = v; });
+  wire('#planMinutes', 'planMinutes', (v) => { minutes = v === 'more' || v === 'custom' ? v : Number(v); });
+  wire('#planPurposes', 'planPurpose', (v) => { purpose = v; });
+  $('#planCancel', body).addEventListener('click', closePlanSheet);
+  $('#planSave', body).addEventListener('click', () => {
+    let mins = minutes;
+    if (minutes === 'custom') {
+      mins = Math.max(1, Math.min(600, Number($('#planCustom', body).value) || 15));
+    }
+    savePlan({ level, minutes: mins, purpose });
+    closePlanSheet();
+    toast('اتحفظت خطتك: ' + planLabel());
+  });
+  $('#planWrap').hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+function closePlanSheet() {
+  $('#planWrap').hidden = true;
+  document.body.style.overflow = '';
+}
+
 /* ================= الألعاب ================= */
 function renderGamesHome() {
+  renderToday();
   const box = $('#gameCards');
   box.innerHTML = '';
   const defs = gameDefs(state.items, currentLang());
@@ -495,14 +618,18 @@ function renderGamesHome() {
     : `<p class="muted">مكتبة ${escapeHtml(currentLang().name)} فاضية. ضيف كلمات من تبويب الإضافة أو من المكتبة، وبعدين ارجع هنا.</p>`;
 }
 
-function runGame(id) {
+function runGame(id, opts = {}) {
   $('#gamesHome').hidden = true;
   const stage = $('#gameStage');
   stage.hidden = false;
   state.lastGame = id;
+  const level = state.plan && state.plan.level;
+  const levelItems = level ? state.items.filter((it) => !it.level || it.level === level) : state.items;
   startGame(stage, id, {
-    items: state.items,
-    lang: state.langId,
+    items: levelItems.length >= 4 ? levelItems : state.items,
+    count: opts.count,
+    title: opts.title,
+    lang: currentLang(),
     langName: currentLang().name,
     grade: state.aiKey
       ? (q, given) => aiGrade({ question: q.prompt, expected: q.answer, given }, state.aiKey)
@@ -547,6 +674,7 @@ function renderSettings() {
     <span>إجابات في المراجعة</span><b>${seen}</b>
     <span>نسبة الصح</span><b>${pct}%</b>`;
   renderLangList();
+  renderPlanSummary();
 }
 
 async function renderLangList() {
@@ -804,10 +932,22 @@ function registerServiceWorker() {
 }
 
 /* ================= التشغيل ================= */
+let booted = false;
 async function boot() {
+  if (booted) return;
+  booted = true;
   // التنقل
   $$('[data-goto]').forEach((b) => b.addEventListener('click', () => go(b.dataset.goto)));
   $('#btnAddTop').addEventListener('click', () => go('add'));
+  $('#brandHome').addEventListener('click', () => {
+    $('#gameStage').hidden = true;
+    $('#gamesHome').hidden = false;
+    go('library');
+  });
+  state.plan = loadPlan();
+  $('#btnEditPlan').addEventListener('click', openPlanSheet);
+  $('#planClose').addEventListener('click', closePlanSheet);
+  $('#planBg').addEventListener('click', closePlanSheet);
 
   // فلاتر البحث
   $$('#filterChips .chip').forEach((c) => {
@@ -984,6 +1124,7 @@ async function boot() {
   }
   renderLibrary();
   renderSettings();
+  if (!state.plan) openPlanSheet();
 
   // فتح من شير أو من اختصار؟
   const params = new URLSearchParams(location.search);

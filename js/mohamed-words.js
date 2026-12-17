@@ -1,8 +1,8 @@
 // mohamed-words.js — مجموعة كلمات محمد الـ96 (A1: حصص 1-3) + تركيب آمن مرة واحدة.
 // التركيب لا يمسح مكتبة المستخدم: بيضيف الناقص بس، وبيتسجل في meta برقم إصدار.
-export const MOHAMED_WORDS_VERSION = 1;
+export const MOHAMED_WORDS_VERSION = 2;
 
-const w = (text, meaning, example) => ({ type: 'word', text, meaning, example });
+const w = (text, meaning, example) => ({ type: 'word', text, meaning, example, level: 'A1' });
 
 export const MOHAMED_WORDS = [
   w('wake up','يستيقظ','I wake up at 5 a.m.'),
@@ -113,6 +113,10 @@ export async function installMohamedWords(db, newItem) {
     all.filter((it) => (it.lang || db.DEFAULT_LANG) === 'en')
        .map((it) => (it.text || '').trim().toLowerCase())
   );
+  // تصنيف داخلي بالمستوى للنسخ القديمة (مش بيظهر في الواجهة)
+  const mine = new Set(MOHAMED_WORDS.map((s) => s.text.toLowerCase()));
+  const backfill = all.filter((it) => (it.lang || db.DEFAULT_LANG) === 'en' && !it.level && mine.has((it.text || '').trim().toLowerCase()));
+  if (backfill.length) await db.putItems(backfill.map((it) => ({ ...it, level: 'A1' })));
   const now = Date.now();
   const fresh = MOHAMED_WORDS
     .filter((s) => !have.has(s.text.toLowerCase()))
