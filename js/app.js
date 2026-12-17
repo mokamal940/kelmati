@@ -54,6 +54,7 @@ function newItem(fields) {
     confidence: fields.confidence ?? 1,
     source: fields.source || 'manual',
     level: fields.level || (state.plan && state.plan.level) || 'A1',
+    topic: fields.topic || '',
     createdAt: now,
     updatedAt: now,
     stats: { seen: 0, right: 0, wrong: 0 }

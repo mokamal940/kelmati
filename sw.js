@@ -1,5 +1,5 @@
 // sw.js — يخلي التطبيق يشتغل أوفلاين، وبيستقبل الشير من أي تطبيق تاني.
-const VERSION = '2.1.0';
+const VERSION = '2.2.0';
 const SHELL = 'kelmati-shell-' + VERSION;
 const RUNTIME = 'kelmati-runtime-' + VERSION;
 
