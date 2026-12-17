@@ -1,6 +1,6 @@
 // grammar-sentences.js — قواعد وجمل مصنفة بالمواقف والقاعدة، والمستوى داخلي فقط
 // (مش بيظهر للمستخدم). التركيب آمن مرة واحدة لكل إصدار: يضيف الناقص بس.
-export const GRAMMAR_SENTENCES_VERSION = 1;
+export const GRAMMAR_SENTENCES_VERSION = 2;
 
 const r = (text, meaning, example, grammar, level = 'A1') =>
   ({ type: 'rule', text, meaning, example, topic: 'قواعد', grammar, situation: '', level });
@@ -155,8 +155,7 @@ const SETS = [
 // يضيف الناقص فقط (حسب النوع + النص) في مكتبة الإنجليزي، مرة واحدة لكل إصدار.
 export async function installGrammarSentences(db, newItem) {
   const key = 'grammarSentencesVersion';
-  const done = await db.getMeta(key, 0);
-  if (done >= GRAMMAR_SENTENCES_VERSION) return 0;
+  // بنفحص الناقص كل مرة (الدمج بالنوع+النص بيمنع التكرار) عشان الترقية توصل للكل.
   const all = await db.allItems();
   const en = all.filter((it) => (it.lang || db.DEFAULT_LANG) === 'en');
   const have = new Set(en.map((it) => it.type + '|' + (it.text || '').trim().toLowerCase()));

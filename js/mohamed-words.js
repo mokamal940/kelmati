@@ -1,7 +1,7 @@
 // mohamed-words.js — كلمات محمد الـ96 (حصص A1 1-3) + كلمات سلم الإنجليزية A1 الـ100
 // + مجموعة إضافية A1 (أكل وتسوق / وقت وأيام / صحة). تركيب آمن مرة واحدة لكل إصدار:
 // بيضيف الناقص بس في مكتبة الإنجليزي، من غير مسح أو تكرار، والمكرر بيحتفظ بمثال محمد.
-export const MOHAMED_WORDS_VERSION = 3;
+export const MOHAMED_WORDS_VERSION = 4;
 
 const w = (text, meaning, example, topic) => ({ type: 'word', text, meaning, example, topic, level: 'A1' });
 
@@ -279,8 +279,8 @@ const SETS = [
 // يضيف الناقص فقط في مكتبة الإنجليزي، مرة واحدة لكل إصدار، من غير مسح أي حاجة.
 export async function installMohamedWords(db, newItem) {
   const key = 'mohamedWordsVersion';
-  const done = await db.getMeta(key, 0);
-  if (done >= MOHAMED_WORDS_VERSION) return 0;
+  // بنفحص الناقص كل مرة (الدمج بالاسم بيمنع التكرار) عشان أي مستخدم قديم
+  // توصله الكلمات الجديدة حتى لو رقم الإصدار المحفوظ عنده أعلى بالغلط.
   const all = await db.allItems();
   const en = all.filter((it) => (it.lang || db.DEFAULT_LANG) === 'en');
   const have = new Set(en.map((it) => (it.text || '').trim().toLowerCase()));

@@ -1,12 +1,12 @@
 // app.js — قلب التطبيق: المكتبة، الإضافة، المراجعة، الإعدادات، واللغات.
-import * as db from './db.js';
-import { splitBlock, classifyLine, typeLabel } from './classify.js';
-import { SEED_ITEMS } from './seed.js';
-import { gameDefs, startGame, speak } from './games.js';
-import { ocrImage } from './ocr.js';
-import { aiSplit, aiGrade, aiCheck, aiGloss } from './ai.js';
-import { installMohamedWords } from './mohamed-words.js';
-import { installGrammarSentences } from './grammar-sentences.js';
+import * as db from './db.js?v=2.4.0';
+import { splitBlock, classifyLine, typeLabel } from './classify.js?v=2.4.0';
+import { SEED_ITEMS } from './seed.js?v=2.4.0';
+import { gameDefs, startGame, speak } from './games.js?v=2.4.0';
+import { ocrImage } from './ocr.js?v=2.4.0';
+import { aiSplit, aiGrade, aiCheck, aiGloss } from './ai.js?v=2.4.0';
+import { installMohamedWords } from './mohamed-words.js?v=2.4.0';
+import { installGrammarSentences } from './grammar-sentences.js?v=2.4.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -948,9 +948,16 @@ function initInstall() {
 /* ================= service worker ================= */
 function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
+  // لو وصل إصدار جديد وسيطر على الصفحة، حدّث مرة واحدة عشان يظهر فورًا
+  let reloadedForSw = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloadedForSw) return;
+    reloadedForSw = true;
+    location.reload();
+  });
   const run = () => {
-    navigator.serviceWorker.register('./sw.js', { scope: './' })
-      .then((reg) => console.log('sw ready', reg.scope))
+    navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
+      .then((reg) => { console.log('sw ready', reg.scope); reg.update().catch(() => {}); })
       .catch((e) => console.warn('sw failed', e));
   };
   if (document.readyState === 'complete') run();
