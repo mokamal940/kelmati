@@ -1,5 +1,5 @@
 // games.js — أربع ألعاب بتشتغل من مكتبة المستخدم، بدون أي خدمة خارجية.
-import { EMOJI_DECK } from './seed.js';
+import { EMOJI_DECK } from './seed.js?v=2.6.2';
 
 const MAX_Q = 10;
 
@@ -76,15 +76,60 @@ function shuffle(a) {
 
 function sample(a, n) { return shuffle(a).slice(0, n); }
 
-function speak(text, speechLang) {
+// النطق: متصفحات كروم/بريف على أندرويد حساسة — cancel() قبل speak() مباشرة
+// ممكن يلغي النطق الجديد، والـutterance لو مفيش مرجع ليه ممكن يضيع.
+// عشان كده: منلغي إلا لو في صوت شغال فعلًا، ونستنى لحظة، ونحتفظ بمرجع،
+// ونعمل resume() جوه نفس لمسة المستخدم.
+let _utt = null;
+let _voicesReady = false;
+function primeVoices() {
   try {
     if (!('speechSynthesis' in window)) return;
-    const u = new SpeechSynthesisUtterance(String(text).replace(/[()]/g, ''));
-    u.lang = speechLang || 'en-US';
-    u.rate = 0.9;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(u);
+    const load = () => { _voicesReady = window.speechSynthesis.getVoices().length > 0; };
+    load();
+    window.speechSynthesis.addEventListener && window.speechSynthesis.addEventListener('voiceschanged', load);
   } catch (e) { /* ignore */ }
+}
+primeVoices();
+function pickVoice(lang) {
+  try {
+    const voices = window.speechSynthesis.getVoices() || [];
+    const want = (lang || 'en-US').toLowerCase();
+    return voices.find((v) => (v.lang || '').toLowerCase() === want)
+      || voices.find((v) => (v.lang || '').toLowerCase().startsWith('en-us'))
+      || voices.find((v) => /^en[-_]/i.test(v.lang || ''))
+      || null;
+  } catch (e) { return null; }
+}
+function speak(text, speechLang) {
+  try {
+    if (!('speechSynthesis' in window)) return false;
+    const clean = String(text || '').replace(/[()]/g, '').trim();
+    if (!clean) return false;
+    const synth = window.speechSynthesis;
+    const utter = () => {
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = speechLang || 'en-US';
+      u.rate = clean.split(/\s+/).length > 3 ? 0.85 : 0.9;
+      u.pitch = 1;
+      u.volume = 1;
+      const v = pickVoice(u.lang);
+      if (v && /^en/i.test(u.lang)) u.voice = v;
+      _utt = u; // مرجع ثابت عشان المتصفح ما يرميهوش قبل ما ينطق
+      u.onend = u.onerror = () => { if (_utt === u) _utt = null; };
+      try { synth.resume(); } catch (e) {}
+      synth.speak(u);
+      // بريف/كروم ساعات بيعلّق في حالة paused — صحّيه بعد لحظة
+      setTimeout(() => { try { if (synth.paused) synth.resume(); } catch (e) {} }, 120);
+    };
+    if (synth.speaking || synth.pending) {
+      synth.cancel();
+      setTimeout(utter, 80); // ما تنطقش في نفس لحظة الإلغاء
+    } else {
+      utter(); // جوه لمسة المستخدم مباشرة
+    }
+    return true;
+  } catch (e) { return false; }
 }
 
 /* ---------- تعريف الألعاب ---------- */
@@ -134,11 +179,17 @@ export function gameDefs(items, lang) {
 }
 
 /* ---------- بناء الأسئلة ---------- */
-function buildWriteWord(items) {
+function weakScore(it) { const s = it.stats || {}; return (s.wrong || 0) * 2 - (s.right || 0) + ((s.seen || 0) === 0 ? 1 : 0); }
+function ordered(pool, weakFirst) {
+  const r = shuffle(pool);
+  if (weakFirst) r.sort((a, b) => weakScore(b) - weakScore(a));
+  return r;
+}
+function buildWriteWord(items, max = MAX_Q, weakFirst = false) {
   const pool = items.filter((i) => i.type === 'word' && i.text && (i.meaning || i.example));
   const qs = [];
-  for (const it of shuffle(pool)) {
-    if (qs.length >= MAX_Q) break;
+  for (const it of ordered(pool, weakFirst)) {
+    if (qs.length >= max) break;
     let prompt = '';
     let sub = '';
     if (it.meaning) {
@@ -165,11 +216,11 @@ function buildSentence(items) {
   return qs;
 }
 
-function buildChoice(items) {
+function buildChoice(items, max = MAX_Q, weakFirst = false) {
   const pool = items.filter((i) => i.text && (i.meaning || i.example));
   const qs = [];
-  for (const it of shuffle(pool)) {
-    if (qs.length >= MAX_Q) break;
+  for (const it of ordered(pool, weakFirst)) {
+    if (qs.length >= max) break;
     const askMeaning = !!it.meaning && Math.random() < 0.5;
     if (askMeaning) {
       const others = sample(pool.filter((x) => x.id !== it.id && x.text && norm(x.text) !== norm(it.text)), 3);
@@ -198,9 +249,27 @@ function buildPairs(items, lang) {
   return rounds;
 }
 
+// درس/مراجعة مختلطة: اختيارات + كتابة، الأضعف والمستحق الأول
+function buildMixed(items, max = 8) {
+  const choice = buildChoice(items, max, true);
+  const write = buildWriteWord(items, max, true);
+  const qs = []; const used = new Set();
+  let ci = 0, wi = 0;
+  while (qs.length < max && (ci < choice.length || wi < write.length)) {
+    // كل ٣ أسئلة: اتنين اختيارات وواحد كتابة
+    const takeWrite = qs.length % 3 === 2 && wi < write.length;
+    const q = takeWrite ? write[wi++] : (ci < choice.length ? choice[ci++] : write[wi++]);
+    if (!q) break;
+    if (used.has(q.itemId)) continue;
+    used.add(q.itemId); qs.push(q);
+  }
+  return qs;
+}
+
 /* ---------- التشغيل ---------- */
 export function startGame(root, gameId, ctx) {
-  const { items, onAnswer, onExit, grade, lang } = ctx;
+  const { items, onAnswer, onExit, grade, lang, count, title, onToggleSave, isSaved } = ctx;
+  const speechLang = (lang && lang.speech) || 'en-US';
   let qs = [];
   let total = 0;
 
@@ -208,8 +277,9 @@ export function startGame(root, gameId, ctx) {
   else if (gameId === 'sentence') qs = buildSentence(items);
   else if (gameId === 'choice') qs = buildChoice(items);
   else if (gameId === 'pictures') qs = buildPairs(items, lang);
+  else if (gameId === 'mixed') qs = buildMixed(items, count || 8);
 
-  const titles = { 'write-word': 'اكتب الكلمة', sentence: 'رتّب الجملة', choice: 'اختار الصح', pictures: 'طابق الصورة' };
+  const titles = { 'write-word': 'اكتب الكلمة', sentence: 'رتّب الجملة', choice: 'اختار الصح', pictures: 'طابق الصورة', mixed: title || 'مراجعة مختلطة' };
 
   let idx = 0;
   let right = 0;
@@ -223,10 +293,19 @@ export function startGame(root, gameId, ctx) {
     onclick: () => { root.innerHTML = ''; root.hidden = true; onExit(); } });
   const titleEl = h('div', { class: 'stage-title' }, h('b', { text: titles[gameId] || 'لعبة' }), h('span', { text: '' }));
   const scoreEl = h('div', { class: 'score-chip', text: '✓ ٠' });
+  const saveBtn = h('button', { class: 'icon-btn save-btn', type: 'button', 'aria-label': 'احفظ في كلماتي', text: '🔖' });
+  saveBtn.addEventListener('click', () => {
+    const q = qs[idx];
+    if (!q || !q.itemId || typeof onToggleSave !== 'function') return;
+    Promise.resolve(onToggleSave(q.itemId)).then((saved) => {
+      saveBtn.textContent = saved ? '⭐' : '🔖';
+      saveBtn.classList.toggle('saved', !!saved);
+    });
+  });
   const prog = h('i');
   const body = h('div', { class: 'stage-body' });
   stage.append(
-    h('div', { class: 'stage-top' }, exitBtn, titleEl, scoreEl),
+    h('div', { class: 'stage-top' }, exitBtn, titleEl, saveBtn, scoreEl),
     h('div', { class: 'stage-progress' }, prog),
     body
   );
@@ -252,11 +331,23 @@ export function startGame(root, gameId, ctx) {
     prog.style.width = Math.round((done / total) * 100) + '%';
   }
 
+  const SPEAKER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18 6a8.5 8.5 0 0 1 0 12"/></svg>';
+  function speakBtn(text) {
+    const b = h('button', { class: 'speak-btn', type: 'button', 'aria-label': 'اسمع النطق: ' + text, html: SPEAKER });
+    b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); speak(text, speechLang); });
+    return b;
+  }
+  const hasLatin = (s) => /[A-Za-z]/.test(String(s || ''));
+
   function next() {
     if (idx >= total) return finish();
     updateTop();
     body.innerHTML = '';
     const q = qs[idx];
+    const savedNow = !!(q && q.itemId && typeof isSaved === 'function' && isSaved(q.itemId));
+    saveBtn.textContent = savedNow ? '⭐' : '🔖';
+    saveBtn.classList.toggle('saved', savedNow);
+    saveBtn.hidden = !(q && q.itemId);
     if (q.kind === 'type') renderType(q);
     else if (q.kind === 'choice') renderChoice(q);
     else if (q.kind === 'order') renderOrder(q);
@@ -275,6 +366,8 @@ export function startGame(root, gameId, ctx) {
       (note ? '<small>' + escapeHtml(note) + '</small>' : '');
     nextBtn.hidden = false;
     nextBtn.focus({ preventScroll: true });
+    // الإجابة الصح تتنطق لوحدها: كلمة في الاختيارات/الكتابة، وجملة كاملة في الترتيب
+    if (ok) speak(q.speakText || q.answer, speechLang);
   }
 
   /* --- سؤال كتابة --- */
@@ -285,6 +378,7 @@ export function startGame(root, gameId, ctx) {
       h('div', { class: 'q-big' + (q.ltr ? ' ltr' : ''), text: q.prompt }),
       h('div', { class: 'q-hint', text: letters.join(' ') })
     );
+    if (hasLatin(q.prompt)) qBox.appendChild(speakBtn(q.prompt.replace(/______/g, '')));
     const input = h('input', { type: 'text', dir: 'ltr', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'اكتب هنا…' });
     const fb = h('div', { class: 'feedback' });
     const nextBtn = h('button', { class: 'btn primary block', text: 'اللي بعده', hidden: true, onclick: () => { idx++; next(); } });
@@ -324,6 +418,7 @@ export function startGame(root, gameId, ctx) {
       h('div', { class: 'q-label', text: q.sub }),
       h('div', { class: 'q-big' + (q.ltr ? ' ltr' : ''), text: q.prompt })
     );
+    if (hasLatin(q.prompt)) qBox.appendChild(speakBtn(q.prompt.replace(/______/g, '')));
     const list = h('div', { class: 'choices' });
     const fb = h('div', { class: 'feedback' });
     const nextBtn = h('button', { class: 'btn primary block', text: 'اللي بعده', hidden: true, onclick: () => { idx++; next(); } });
@@ -332,20 +427,22 @@ export function startGame(root, gameId, ctx) {
     q.options.forEach((o, i) => {
       const b = h('button', { class: 'choice' + (o.ltr ? ' ltr' : '') },
         h('span', { class: 'k', text: letters[i] || '' }),
-        h('span', { text: o.label })
+        h('span', { class: 'choice-label', text: o.label })
       );
       b.addEventListener('click', () => {
         if (done) return;
         done = true;
-        list.querySelectorAll('button').forEach((x) => (x.disabled = true));
+        list.querySelectorAll('.choice').forEach((x) => (x.disabled = true));
         b.classList.add(o.correct ? 'ok' : 'bad');
         if (!o.correct) {
-          const rightBtn = [...list.querySelectorAll('button')][q.options.findIndex((x) => x.correct)];
+          const rightBtn = [...list.querySelectorAll('.choice')][q.options.findIndex((x) => x.correct)];
           rightBtn && rightBtn.classList.add('ok');
         }
         answered(q, o.correct, fb, nextBtn);
       });
-      list.appendChild(b);
+      const wrap = h('div', { class: 'choice-wrap' }, b);
+      if (hasLatin(o.label)) wrap.appendChild(speakBtn(o.label));
+      list.appendChild(wrap);
     });
     body.append(qBox, list, fb, h('div', { class: 'stage-foot' }, nextBtn));
   }
@@ -373,7 +470,8 @@ export function startGame(root, gameId, ctx) {
         chip.addEventListener('click', () => {
           if (done) return;
           chosen.splice(pos, 1);
-          poolLine.querySelectorAll('.wchip')[c.i].classList.remove('used');
+          // نرجّع نفس الشريحة اللي اتختارت (الترتيب مبعتر، فالمؤشر الأصلي مش مكانها في الشاشة)
+          if (c.el) c.el.classList.remove('used');
           redraw();
         });
         answerLine.appendChild(chip);
@@ -383,6 +481,7 @@ export function startGame(root, gameId, ctx) {
 
     chips.forEach((c) => {
       const chip = h('button', { class: 'wchip', text: c.w });
+      c.el = chip; // كل شريحة مربوطة بعنصرها، فالكلمات المكررة ما تتلخبطش
       chip.addEventListener('click', () => {
         if (done || chip.classList.contains('used')) return;
         chip.classList.add('used');
@@ -437,10 +536,12 @@ export function startGame(root, gameId, ctx) {
 
     words.forEach((p) => {
       const card = h('button', { class: 'pcard', text: p.word, 'data-word': p.word });
+      card.appendChild(speakBtn(p.word));
       card.addEventListener('click', () => {
         if (!selected || card.classList.contains('done')) return;
         const ok = selected.dataset.word === card.dataset.word;
         if (ok) {
+          speak(p.word, speechLang);
           selected.classList.add('done');
           card.classList.add('done');
           selected = null;

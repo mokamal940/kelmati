@@ -1,20 +1,22 @@
 // sw.js — يخلي التطبيق يشتغل أوفلاين، وبيستقبل الشير من أي تطبيق تاني.
-const VERSION = '1.2.0';
+const VERSION = '2.6.2';
 const SHELL = 'kelmati-shell-' + VERSION;
 const RUNTIME = 'kelmati-runtime-' + VERSION;
 
 const ASSETS = [
   './',
   './index.html',
-  './css/styles.css',
+  './css/styles.css?v=2.6.2',
   './manifest.webmanifest',
-  './js/app.js',
-  './js/db.js',
-  './js/classify.js',
-  './js/games.js',
-  './js/seed.js',
-  './js/ocr.js',
-  './js/ai.js',
+  './js/app.js?v=2.6.2',
+  './js/db.js?v=2.6.2',
+  './js/classify.js?v=2.6.2',
+  './js/games.js?v=2.6.2',
+  './js/seed.js?v=2.6.2',
+  './js/ocr.js?v=2.6.2',
+  './js/ai.js?v=2.6.2',
+  './js/mohamed-words.js?v=2.6.2',
+  './js/grammar-sentences.js?v=2.6.2',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png'
@@ -22,7 +24,7 @@ const ASSETS = [
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
-    caches.open(SHELL).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(SHELL).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())
   );
 });
 
@@ -61,9 +63,25 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // ملفات: كاش أول (أسرع وأرخص على النت)
+  // ملفات الكود (js/css): شبكة أول عشان التحديث يوصل فورًا، والكاش احتياطي أوفلاين.
+  // باقي الملفات (صور/أيقونات): كاش أول.
+  const isCode = /\.(?:js|css|html|webmanifest)$/.test(url.pathname);
+  if (isCode) {
+    e.respondWith(
+      fetch(req, { cache: 'no-cache' })
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(SHELL).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req, { ignoreSearch: true }))
+    );
+    return;
+  }
   e.respondWith(
-    caches.match(req).then((hit) => {
+    caches.match(req, { ignoreSearch: true }).then((hit) => {
       if (hit) return hit;
       return fetch(req).then((res) => {
         if (res && res.ok && res.type === 'basic') {

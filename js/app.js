@@ -1,10 +1,12 @@
 // app.js — قلب التطبيق: المكتبة، الإضافة، المراجعة، الإعدادات، واللغات.
-import * as db from './db.js';
-import { splitBlock, classifyLine, typeLabel } from './classify.js';
-import { SEED_ITEMS } from './seed.js';
-import { gameDefs, startGame, speak } from './games.js';
-import { ocrImage } from './ocr.js';
-import { aiSplit, aiGrade, aiCheck, aiGloss } from './ai.js';
+import * as db from './db.js?v=2.6.2';
+import { splitBlock, classifyLine, typeLabel } from './classify.js?v=2.6.2';
+import { SEED_ITEMS } from './seed.js?v=2.6.2';
+import { gameDefs, startGame, speak } from './games.js?v=2.6.2';
+import { ocrImage } from './ocr.js?v=2.6.2';
+import { aiSplit, aiGrade, aiCheck, aiGloss } from './ai.js?v=2.6.2';
+import { installMohamedWords } from './mohamed-words.js?v=2.6.2';
+import { installGrammarSentences } from './grammar-sentences.js?v=2.6.2';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -15,13 +17,15 @@ const state = {
   langId: db.DEFAULT_LANG,
   view: 'library',
   filter: 'all',
+  situation: 'all',
   query: '',
   pending: [],
   manualType: 'word',
   editing: null,
   sharedImage: null,
   lastGame: null,
-  aiKey: ''
+  aiKey: '',
+  plan: null
 };
 
 /* ================= أدوات ================= */
@@ -51,10 +55,24 @@ function newItem(fields) {
     note: fields.note || '',
     confidence: fields.confidence ?? 1,
     source: fields.source || 'manual',
+    level: fields.level || (state.plan && state.plan.level) || 'A1',
+    topic: fields.topic || '',
+    situation: fields.situation || '',
+    grammar: fields.grammar || '',
     createdAt: now,
     updatedAt: now,
     stats: { seen: 0, right: 0, wrong: 0 }
   };
+}
+
+async function toggleSaved(id) {
+  const it = state.items.find((x) => x.id === id);
+  if (!it) return false;
+  it.saved = !it.saved;
+  it.updatedAt = Date.now();
+  await db.putItem(it);
+  toast(it.saved ? 'اتحفظت في كلماتي ⭐' : 'اتشالت من كلماتي');
+  return it.saved;
 }
 
 /* ================= اللغة الحالية ================= */
@@ -96,10 +114,18 @@ function go(view) {
 }
 
 /* ================= المكتبة ================= */
+const LEVEL_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1'];
+function planLevelItems(items = state.items) {
+  const level = state.plan && state.plan.level;
+  if (!level) return items;
+  const max = LEVEL_ORDER.indexOf(level);
+  // محتوى المستوى الحالي واللي قبله، والأعلى مخفي لحد ما المستوى يتغير
+  return items.filter((it) => !it.level || LEVEL_ORDER.indexOf(it.level) <= max);
+}
 function renderStats() {
   const c = { word: 0, rule: 0, sentence: 0 };
   let due = 0;
-  for (const it of state.items) {
+  for (const it of planLevelItems()) {
     c[it.type] = (c[it.type] || 0) + 1;
     if (it.stats && it.stats.wrong > 0) due++;
   }
@@ -112,15 +138,31 @@ function renderStats() {
 
 function filteredItems() {
   const q = state.query.trim().toLowerCase();
-  return state.items.filter((it) => {
+  return planLevelItems().filter((it) => {
     if (state.filter !== 'all' && it.type !== state.filter) return false;
+    if (state.situation === '__saved') { if (!it.saved) return false; }
+    else if (state.situation !== 'all' && (it.situation || it.topic || '') !== state.situation) return false;
     if (!q) return true;
     return (it.text || '').toLowerCase().includes(q) || (it.meaning || '').toLowerCase().includes(q);
   });
 }
 
+function renderSituationChips() {
+  const box = $('#situationChips');
+  if (!box) return;
+  const cats = [...new Set(planLevelItems().map((it) => it.situation || it.topic).filter((c) => c && c !== 'كلمات حصصي'))];
+  if (state.situation !== 'all' && state.situation !== '__saved' && !cats.includes(state.situation)) state.situation = 'all';
+  box.innerHTML = ['all', '__saved', ...cats].map((c) =>
+    `<button class="chip ${state.situation === c ? 'active' : ''}" data-situation="${escapeAttr(c)}">${c === 'all' ? 'كل المواقف' : c === '__saved' ? '⭐ كلماتي' : escapeHtml(c)}</button>`).join('');
+  $$('#situationChips .chip').forEach((chip) => chip.addEventListener('click', () => {
+    state.situation = chip.dataset.situation;
+    renderLibrary();
+  }));
+}
 function renderLibrary() {
+  renderToday();
   renderStats();
+  renderSituationChips();
   const list = $('#itemList');
   const empty = $('#libraryEmpty');
   const rows = filteredItems();
@@ -140,24 +182,22 @@ function renderLibrary() {
   }
 
   for (const it of rows) {
-    const badgeTxt = it.type === 'word' ? 'ك' : it.type === 'rule' ? 'ق' : 'ج';
-    const stats = it.stats || { seen: 0, right: 0, wrong: 0 };
-    const metaBits = [`<span>${dateLabel(it.createdAt)}</span>`];
-    if (stats.right) metaBits.push(`<span class="good">صح ${stats.right}</span>`);
-    if (stats.wrong) metaBits.push(`<span class="warn">غلط ${stats.wrong}</span>`);
-
-    const card = document.createElement('button');
+    const card = document.createElement('div');
     card.className = 'item';
     card.dataset.id = it.id;
+    card.setAttribute('role', 'button');
     card.innerHTML = `
-      <span class="badge ${it.type}">${badgeTxt}</span>
       <span class="item-main">
         <span class="item-en">${escapeHtml(it.text)}</span>
         ${it.meaning ? `<span class="item-ar">${escapeHtml(it.meaning)}</span>` : ''}
-        <span class="item-meta">${metaBits.join('<i class="dot"></i>')}</span>
       </span>
-      <span class="item-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></span>`;
+      <button class="save-mark ${it.saved ? 'saved' : ''}" type="button" aria-label="احفظ في كلماتي">${it.saved ? '⭐' : '🔖'}</button>`;
     card.addEventListener('click', () => openSheet(it.id));
+    card.querySelector('.save-mark').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      await toggleSaved(it.id);
+      renderLibrary();
+    });
     list.appendChild(card);
   }
 }
@@ -173,119 +213,69 @@ function openSheet(id) {
   state.editing = id;
   const wrap = $('#sheetWrap');
   const body = $('#sheetBody');
-  const st = it.stats || { seen: 0, right: 0, wrong: 0 };
-
+  const title = $('#sheetTitle');
+  if (title) title.textContent = it.type === 'rule' ? 'القاعدة' : it.type === 'sentence' ? 'الجملة' : 'الكلمة';
+  const mine = Array.isArray(it.userExamples) ? it.userExamples : [];
   body.innerHTML = `
-    <div class="chips tight" id="sheetTypes" style="margin:0 0 14px">
-      <button class="chip ${it.type === 'word' ? 'active' : ''}" data-type="word">كلمة</button>
-      <button class="chip ${it.type === 'rule' ? 'active' : ''}" data-type="rule">قاعدة</button>
-      <button class="chip ${it.type === 'sentence' ? 'active' : ''}" data-type="sentence">جملة</button>
-    </div>
-    <div class="field">
-      <label>العنصر</label>
-      <input id="sText" dir="ltr" value="${escapeAttr(it.text)}">
-    </div>
-    <div class="field">
-      <label>المعنى أو الشرح</label>
-      <input id="sMeaning" dir="auto" value="${escapeAttr(it.meaning)}" placeholder="اختياري">
-    </div>
-    ${state.aiKey ? '<button class="btn ghost block" id="sAi" style="margin:0 0 12px">المعنى بالذكاء الاصطناعي</button>' : ''}
-    <div class="field">
-      <label>جملة مثال</label>
-      <input id="sExample" dir="ltr" value="${escapeAttr(it.example)}" placeholder="اختياري">
-    </div>
-    <div class="statline">
-      <span>ظهر في المراجعة <b>${st.seen}</b></span>
-      <span>صح <b>${st.right}</b></span>
-      <span>غلط <b>${st.wrong}</b></span>
-    </div>
-    <div class="sheet-actions">
-      <button class="btn ghost" id="sSpeak">🔊 اسمع</button>
-      <button class="btn ghost" id="sDelete" style="color:#b42318">امسح</button>
-    </div>
-    <div class="sheet-actions">
-      <button class="btn primary" id="sSave">حفظ التعديل</button>
-    </div>
-    <button class="btn ghost block" id="sSend">ابعت لـ Instinct على واتساب</button>`;
-
+    <div class="word-view">
+      <div class="word-big" dir="ltr">${escapeHtml(it.text)}</div>
+      ${it.meaning ? `<div class="word-meaning">${escapeHtml(it.meaning)}</div>` : ''}
+      <div class="sheet-actions">
+        <button class="btn primary" id="vSpeakWord">🔊 اسمع ${it.type === 'word' ? 'الكلمة' : 'النطق'}</button>
+        <button class="btn ghost" id="vSave">${it.saved ? '⭐ في كلماتي' : '🔖 احفظ في كلماتي'}</button>
+      </div>
+      ${it.example ? `
+      <div class="example-box">
+        <label>جملة المثال</label>
+        <p dir="ltr">${escapeHtml(it.example)}</p>
+        <button class="btn ghost" id="vSpeakExample">🔊 اسمع الجملة</button>
+      </div>` : ''}
+      <div class="example-box">
+        <label>أمثلتي أنا</label>
+        <div id="vMine">
+          ${mine.length ? mine.map((ex) => `
+            <div class="my-example" data-exid="${escapeAttr(ex.id)}">
+              <p dir="ltr">${escapeHtml(ex.text)}</p>
+              <button class="btn ghost small" data-act="speak">🔊</button>
+              <button class="btn ghost small danger-text" data-act="del">امسح</button>
+            </div>`).join('') : '<p class="muted">لسه ما ضفتش مثال من عندك.</p>'}
+        </div>
+        <div class="field" style="margin-top:10px">
+          <input id="vNewExample" dir="ltr" placeholder="اكتب مثال من عندك…">
+        </div>
+        <button class="btn ghost block" id="vAddExample">ضيف مثالي</button>
+      </div>
+    </div>`;
   wrap.hidden = false;
   document.body.style.overflow = 'hidden';
-
-  let chosenType = it.type;
-  $$('#sheetTypes .chip', body).forEach((c) => {
-    c.addEventListener('click', () => {
-      chosenType = c.dataset.type;
-      $$('#sheetTypes .chip', body).forEach((x) => x.classList.toggle('active', x === c));
+  $('#vSpeakWord', body).addEventListener('click', () => speak(it.text, currentLang().speech));
+  const exBtn = $('#vSpeakExample', body);
+  if (exBtn) exBtn.addEventListener('click', () => speak(it.example, currentLang().speech));
+  $('#vSave', body).addEventListener('click', async () => {
+    const saved = await toggleSaved(it.id);
+    $('#vSave', body).textContent = saved ? '⭐ في كلماتي' : '🔖 احفظ في كلماتي';
+    renderLibrary();
+  });
+  $$('#vMine .my-example', body).forEach((row) => {
+    const ex = mine.find((x) => x.id === row.dataset.exid);
+    row.querySelector('[data-act="speak"]').addEventListener('click', () => ex && speak(ex.text, currentLang().speech));
+    row.querySelector('[data-act="del"]').addEventListener('click', async () => {
+      it.userExamples = (it.userExamples || []).filter((x) => x.id !== row.dataset.exid);
+      it.updatedAt = Date.now();
+      await db.putItem(it);
+      openSheet(it.id);
+      toast('اتمسح مثالك');
     });
   });
-  $('#sSpeak', body).addEventListener('click', () => speak($('#sText', body).value, currentLang().speech));
-  const aiBtn = $('#sAi', body);
-  if (aiBtn) aiBtn.addEventListener('click', async () => {
-    const t = $('#sText', body).value.trim();
-    if (!t) { toast('اكتب العنصر الأول'); return; }
-    aiBtn.disabled = true;
-    aiBtn.textContent = 'بدوّر المعنى…';
-    try {
-      const g = await aiGloss(t, currentLang().name, state.aiKey);
-      if (g) { $('#sMeaning', body).value = g; toast('المعنى اتحط، دوس حفظ'); }
-      else toast('مقدرتش أطلع معنى');
-    } catch (e) {
-      toast('الذكاء الاصطناعي مش راضي يرد');
-    }
-    aiBtn.disabled = false;
-    aiBtn.textContent = 'المعنى بالذكاء الاصطناعي';
+  $('#vAddExample', body).addEventListener('click', async () => {
+    const text = $('#vNewExample', body).value.trim();
+    if (!text) { toast('اكتب المثال الأول'); return; }
+    it.userExamples = [...(it.userExamples || []), { id: db.newId(), text }];
+    it.updatedAt = Date.now();
+    await db.putItem(it);
+    openSheet(it.id);
+    toast('اتضاف مثالك');
   });
-  $('#sSend', body).addEventListener('click', () => {
-    const t = $('#sText', body).value.trim();
-    const m = $('#sMeaning', body).value.trim();
-    const ex = $('#sExample', body).value.trim();
-    sendToInstinct(
-      [
-        'من تطبيق كلماتي — محتاج مساعدة في العنصر ده:',
-        t,
-        m ? 'المعنى: ' + m : '',
-        ex ? 'مثال: ' + ex : '',
-        'النوع اللي حاططه: ' + typeLabel(chosenType)
-      ].filter(Boolean).join('\n')
-    );
-  });
-  $('#sSave', body).addEventListener('click', async () => {
-    const upd = {
-      ...it,
-      type: chosenType,
-      text: $('#sText', body).value.trim(),
-      meaning: $('#sMeaning', body).value.trim(),
-      example: $('#sExample', body).value.trim(),
-      confidence: 1,
-      updatedAt: Date.now()
-    };
-    if (!upd.text) { toast('العنصر فاضي'); return; }
-    await db.putItem(upd);
-    state.items = state.items.map((x) => (x.id === upd.id ? upd : x));
-    closeSheet();
-    renderLibrary();
-    toast('اتحفظ');
-  });
-  $('#sDelete', body).addEventListener('click', async () => {
-    if (!confirm('تمسح العنصر ده؟')) return;
-    await db.deleteItem(it.id);
-    state.items = state.items.filter((x) => x.id !== it.id);
-    closeSheet();
-    renderLibrary();
-    toast('اتمسح');
-  });
-}
-
-/* ====== ابعت لـ Instinct: لينك واتساب عادي، من غير أي API ====== */
-const INSTINCT_PHONE = '201014199687';
-
-function waLink(text) {
-  const q = new URLSearchParams({ text: String(text || '').slice(0, 1200) });
-  return `https://wa.me/${INSTINCT_PHONE}?${q.toString()}`;
-}
-
-function sendToInstinct(text) {
-  window.open(waLink(text), '_blank');
 }
 
 function escapeAttr(s) {
@@ -469,11 +459,131 @@ function setPane(name) {
   $$('.pane').forEach((p) => { p.hidden = p.dataset.pane !== name; });
 }
 
+
+/* ================= خطة المذاكرة ================= */
+const PLAN_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1'];
+const PLAN_MINUTES = [5, 10, 15, 30, 60];
+const PLAN_PURPOSES = [
+  ['work', 'شغل'], ['study', 'دراسة'], ['travel', 'سفر'],
+  ['daily', 'حياة يومية'], ['exam', 'امتحان / شهادة'], ['fun', 'متعة وهواية']
+];
+function loadPlan() {
+  try { return JSON.parse(localStorage.getItem('kelmatiPlan') || 'null'); } catch (e) { return null; }
+}
+function savePlan(plan) {
+  state.plan = plan;
+  try { localStorage.setItem('kelmatiPlan', JSON.stringify(plan)); } catch (e) { /* ignore */ }
+  renderToday(); renderPlanSummary(); renderLibrary();
+}
+function planMinutes() {
+  const p = state.plan;
+  if (!p) return 15;
+  return p.minutes === 'more' ? 90 : (Number(p.minutes) || 15);
+}
+function planLabel() {
+  const p = state.plan;
+  if (!p) return 'لسه ما اخترتش خطة';
+  const mins = p.minutes === 'more' ? 'أكتر من ساعة' : planMinutes() + ' دقيقة';
+  const purpose = (PLAN_PURPOSES.find((x) => x[0] === p.purpose) || [])[1] || '';
+  return `مستوى ${p.level} · ${mins} في اليوم${purpose ? ' · عشان ' + purpose : ''}`;
+}
+function renderPlanSummary() {
+  const el = $('#planSummary');
+  if (el) el.innerHTML = `<p class="muted">${escapeHtml(planLabel())}</p>`;
+}
+function renderToday() {
+  const mins = planMinutes();
+  const level = state.plan ? state.plan.level : 'A1';
+  const html = `
+    <h3>درس النهاردة</h3>
+    <p class="muted">${escapeHtml(planLabel())}</p>
+    <button class="btn primary block" data-today="normal">ابدأ درسك العادي (${mins >= 90 ? 'أكتر من ساعة' : mins + ' دقيقة'})</button>
+    <button class="btn busy block" data-today="busy">يومي مضغوط — مراجعة سريعة ٥ دقايق</button>
+    <p class="hint">المراجعة السريعة بتجيب أضعف كلماتك والمستحقة الأول، عشان ما تبعدش عن اللغة.</p>`;
+  for (const id of ['#todayCard', '#todayCardGames']) {
+    const el = $(id);
+    if (!el) continue;
+    el.innerHTML = html;
+    el.querySelector('[data-today="normal"]').addEventListener('click', () => startToday(false));
+    el.querySelector('[data-today="busy"]').addEventListener('click', () => startToday(true));
+  }
+}
+function questionsForMinutes(mins) {
+  if (mins <= 5) return 8;
+  if (mins <= 10) return 12;
+  if (mins <= 15) return 16;
+  if (mins <= 30) return 24;
+  return 30;
+}
+function startToday(busy) {
+  go('games');
+  const mins = busy ? 5 : planMinutes();
+  runGame('mixed', {
+    count: questionsForMinutes(mins),
+    title: busy ? 'مراجعة سريعة — يوم مضغوط' : 'درس النهاردة'
+  });
+}
+function openPlanSheet() {
+  const body = $('#planBody');
+  const cur = state.plan || { level: 'A1', minutes: 15, purpose: 'daily' };
+  let level = cur.level, minutes = cur.minutes, purpose = cur.purpose;
+  const chip = (group, val, label, active) =>
+    `<button class="chip ${active ? 'active' : ''}" data-plan-${group}="${val}">${label}</button>`;
+  body.innerHTML = `
+    <p class="muted">اختار مستواك ووقتك وهدفك، وهنظبط درسك اليومي على كده. تقدر تعدّلها أي وقت من الإعدادات.</p>
+    <label class="lbl">مستواك الحالي</label>
+    <div class="chips tight" id="planLevels">${PLAN_LEVELS.map((l) => chip('level', l, l, l === level)).join('')}</div>
+    <label class="lbl">فاضي قد إيه في اليوم؟</label>
+    <div class="chips tight" id="planMinutes">
+      ${PLAN_MINUTES.map((m) => chip('minutes', m, m === 60 ? 'ساعة' : m + ' دقيقة', String(minutes) === String(m))).join('')}
+      ${chip('minutes', 'more', 'أكتر من ساعة', minutes === 'more')}
+      ${chip('minutes', 'custom', 'عدد تاني…', !PLAN_MINUTES.includes(Number(minutes)) && minutes !== 'more')}
+    </div>
+    <div class="field" id="planCustomWrap" hidden>
+      <label>اكتب عدد الدقايق اللي متاح ليك</label>
+      <input id="planCustom" type="number" min="1" max="600" inputmode="numeric" dir="ltr" value="${PLAN_MINUTES.includes(Number(minutes)) || minutes === 'more' ? '' : minutes}">
+    </div>
+    <label class="lbl">بتذاكر عشان إيه؟</label>
+    <div class="chips tight" id="planPurposes">${PLAN_PURPOSES.map(([v, l]) => chip('purpose', v, l, v === purpose)).join('')}</div>
+    <div class="sheet-actions">
+      <button class="btn ghost" id="planCancel">مش دلوقتي</button>
+      <button class="btn primary" id="planSave">احفظ خطتي</button>
+    </div>`;
+  const customWrap = $('#planCustomWrap', body);
+  const syncCustom = () => { customWrap.hidden = minutes !== 'custom'; };
+  syncCustom();
+  const wire = (sel, attr, set) => $$(sel + ' .chip', body).forEach((c) => c.addEventListener('click', () => {
+    set(c.dataset[attr]);
+    $$(sel + ' .chip', body).forEach((x) => x.classList.toggle('active', x === c));
+    syncCustom();
+  }));
+  wire('#planLevels', 'planLevel', (v) => { level = v; });
+  wire('#planMinutes', 'planMinutes', (v) => { minutes = v === 'more' || v === 'custom' ? v : Number(v); });
+  wire('#planPurposes', 'planPurpose', (v) => { purpose = v; });
+  $('#planCancel', body).addEventListener('click', closePlanSheet);
+  $('#planSave', body).addEventListener('click', () => {
+    let mins = minutes;
+    if (minutes === 'custom') {
+      mins = Math.max(1, Math.min(600, Number($('#planCustom', body).value) || 15));
+    }
+    savePlan({ level, minutes: mins, purpose });
+    closePlanSheet();
+    toast('اتحفظت خطتك: ' + planLabel());
+  });
+  $('#planWrap').hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+function closePlanSheet() {
+  $('#planWrap').hidden = true;
+  document.body.style.overflow = '';
+}
+
 /* ================= الألعاب ================= */
 function renderGamesHome() {
+  renderToday();
   const box = $('#gameCards');
   box.innerHTML = '';
-  const defs = gameDefs(state.items, currentLang());
+  const defs = gameDefs(planLevelItems(), currentLang());
   for (const g of defs) {
     const ok = g.count >= g.need;
     const card = document.createElement('button');
@@ -494,14 +604,17 @@ function renderGamesHome() {
     : `<p class="muted">مكتبة ${escapeHtml(currentLang().name)} فاضية. ضيف كلمات من تبويب الإضافة أو من المكتبة، وبعدين ارجع هنا.</p>`;
 }
 
-function runGame(id) {
+function runGame(id, opts = {}) {
   $('#gamesHome').hidden = true;
   const stage = $('#gameStage');
   stage.hidden = false;
   state.lastGame = id;
+  const levelItems = planLevelItems();
   startGame(stage, id, {
-    items: state.items,
-    lang: state.langId,
+    items: levelItems.length >= 4 ? levelItems : state.items,
+    count: opts.count,
+    title: opts.title,
+    lang: currentLang(),
     langName: currentLang().name,
     grade: state.aiKey
       ? (q, given) => aiGrade({ question: q.prompt, expected: q.answer, given }, state.aiKey)
@@ -511,6 +624,8 @@ function runGame(id) {
       stage.hidden = true;
       renderGamesHome();
     },
+    onToggleSave: (itemId) => toggleSaved(itemId),
+    isSaved: (itemId) => { const x = state.items.find((i) => i.id === itemId); return !!(x && x.saved); },
     onAnswer: async (itemId, ok) => {
       const it = state.items.find((x) => x.id === itemId);
       if (!it) return;
@@ -546,6 +661,7 @@ function renderSettings() {
     <span>إجابات في المراجعة</span><b>${seen}</b>
     <span>نسبة الصح</span><b>${pct}%</b>`;
   renderLangList();
+  renderPlanSummary();
 }
 
 async function renderLangList() {
@@ -793,9 +909,16 @@ function initInstall() {
 /* ================= service worker ================= */
 function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
+  // لو وصل إصدار جديد وسيطر على الصفحة، حدّث مرة واحدة عشان يظهر فورًا
+  let reloadedForSw = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloadedForSw) return;
+    reloadedForSw = true;
+    location.reload();
+  });
   const run = () => {
-    navigator.serviceWorker.register('./sw.js', { scope: './' })
-      .then((reg) => console.log('sw ready', reg.scope))
+    navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
+      .then((reg) => { console.log('sw ready', reg.scope); reg.update().catch(() => {}); })
       .catch((e) => console.warn('sw failed', e));
   };
   if (document.readyState === 'complete') run();
@@ -803,10 +926,30 @@ function registerServiceWorker() {
 }
 
 /* ================= التشغيل ================= */
+let booted = false;
 async function boot() {
+  if (booted) return;
+  booted = true;
   // التنقل
   $$('[data-goto]').forEach((b) => b.addEventListener('click', () => go(b.dataset.goto)));
   $('#btnAddTop').addEventListener('click', () => go('add'));
+  $('#brandHome').addEventListener('click', () => {
+    $('#gameStage').hidden = true;
+    $('#gamesHome').hidden = false;
+    go('library');
+  });
+  state.plan = loadPlan();
+  $('#btnEditPlan').addEventListener('click', openPlanSheet);
+  const ttsBtn = $('#btnTtsTest');
+  if (ttsBtn) ttsBtn.addEventListener('click', () => {
+    const ok = speak('Hello Mohamed. This is a pronunciation test.', 'en-US');
+    const st = $('#ttsStatus');
+    if (st) st.textContent = ok
+      ? 'لو سمعت الجملة، النطق شغال. لو ما سمعتش، اتأكد إن صوت الموبايل مش صامت وإن المتصفح مسموح له بالصوت.'
+      : 'المتصفح ده مش داعم النطق. جرّب كروم.';
+  });
+  $('#planClose').addEventListener('click', closePlanSheet);
+  $('#planBg').addEventListener('click', closePlanSheet);
 
   // فلاتر البحث
   $$('#filterChips .chip').forEach((c) => {
@@ -834,10 +977,6 @@ async function boot() {
   });
   $('#previewClose').addEventListener('click', () => { $('#preview').hidden = true; state.pending = []; });
   $('#previewSave').addEventListener('click', savePending);
-  $('#previewSend').addEventListener('click', () => {
-    const raw = state.pending.map((c) => `${c.text}${c.meaning ? ' = ' + c.meaning : ''}`).join('\n');
-    sendToInstinct('من تطبيق كلماتي — النص ده عايز يتقسّم صح:\n' + raw);
-  });
 
   // صورة
   $('#pickImage').addEventListener('click', () => $('#imgInput').click());
@@ -973,12 +1112,17 @@ async function boot() {
     state.items = everything.filter((it) => (it.lang || db.DEFAULT_LANG) === state.langId);
     state.aiKey = (await db.getMeta('aiKey', '')) || '';
     renderLangPill();
+    const added = (await installMohamedWords(db, newItem)) + (await installGrammarSentences(db, newItem));
+    if (added && state.langId === 'en') {
+      state.items = (await db.allItems()).filter((it) => (it.lang || db.DEFAULT_LANG) === 'en');
+    }
   } catch (e) {
     console.error('db failed', e);
     toast('التخزين مش شغال في المتصفح ده');
   }
   renderLibrary();
   renderSettings();
+  if (!state.plan) openPlanSheet();
 
   // فتح من شير أو من اختصار؟
   const params = new URLSearchParams(location.search);
