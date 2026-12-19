@@ -301,3 +301,14 @@ textarea{min-height:130px;line-height:1.7}
 .my-example p{flex:1;margin:0;text-align:left}
 .btn.small{padding:6px 10px;min-height:38px}
 .danger-text{color:#b42318}
+
+/* 2.7.0: ترجمة ودوس على الكلمة، تقدم الوحدة، استماع */
+.fb-answer{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.fb-word{border:1px solid var(--border,#ccc);background:var(--surface,#fff);border-radius:10px;padding:4px 10px;font:inherit;cursor:pointer}
+.fb-trans{opacity:.85;margin-top:4px}
+.fb-tip{margin-top:6px;font-weight:600}
+.unit-progress{font-weight:700;margin:6px 0 4px}
+.unit-bar{height:10px;border-radius:99px;background:rgba(0,0,0,.08);overflow:hidden;margin-bottom:12px}
+.unit-bar i{display:block;height:100%;background:var(--brand,#177e70);border-radius:99px;transition:width .3s}
+.speak-btn.big{width:76px;height:76px;border-radius:50%;margin:14px auto;display:flex;align-items:center;justify-content:center}
+.speak-btn.big svg{width:36px;height:36px}

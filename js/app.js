@@ -1,12 +1,12 @@
 // app.js — قلب التطبيق: المكتبة، الإضافة، المراجعة، الإعدادات، واللغات.
-import * as db from './db.js?v=2.6.3';
-import { splitBlock, classifyLine, typeLabel } from './classify.js?v=2.6.3';
-import { SEED_ITEMS } from './seed.js?v=2.6.3';
-import { gameDefs, startGame, speak } from './games.js?v=2.6.3';
-import { ocrImage } from './ocr.js?v=2.6.3';
-import { aiSplit, aiGrade, aiCheck, aiGloss } from './ai.js?v=2.6.3';
-import { installMohamedWords } from './mohamed-words.js?v=2.6.3';
-import { installGrammarSentences } from './grammar-sentences.js?v=2.6.3';
+import * as db from './db.js?v=2.7.0';
+import { splitBlock, classifyLine, typeLabel } from './classify.js?v=2.7.0';
+import { SEED_ITEMS } from './seed.js?v=2.7.0';
+import { gameDefs, startGame, speak } from './games.js?v=2.7.0';
+import { ocrImage } from './ocr.js?v=2.7.0';
+import { aiSplit, aiGrade, aiCheck, aiGloss } from './ai.js?v=2.7.0';
+import { installMohamedWords } from './mohamed-words.js?v=2.7.0';
+import { installGrammarSentences } from './grammar-sentences.js?v=2.7.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -18,6 +18,7 @@ const state = {
   view: 'library',
   filter: 'all',
   situation: 'all',
+  level: null,
   query: '',
   pending: [],
   manualType: 'word',
@@ -109,6 +110,7 @@ function go(view) {
   $$('.tab').forEach((t) => t.classList.toggle('active', t.dataset.goto === view));
   if (view === 'library') renderLibrary();
   if (view === 'games') renderGamesHome();
+  if (view === 'review') renderReview();
   if (view === 'settings') renderSettings();
   window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
 }
@@ -122,12 +124,32 @@ function planLevelItems(items = state.items) {
   // محتوى المستوى الحالي واللي قبله، والأعلى مخفي لحد ما المستوى يتغير
   return items.filter((it) => !it.level || LEVEL_ORDER.indexOf(it.level) <= max);
 }
+function isDue(it) {
+  const st = it.stats || {};
+  return (st.wrong || 0) > 0 && (st.wrong || 0) >= (st.right || 0);
+}
+function dueItems() { return state.items.filter((it) => it.type !== 'rule' && isDue(it)); }
+/* تقدم الوحدة: كل وحدة ١٠ دروس، وبيتحفظ على الجهاز */
+const UNIT_LESSONS = 10;
+function loadProgress() {
+  try { return JSON.parse(localStorage.getItem('kelmatiProgress') || 'null') || { done: 0, unit: 1, lastDate: '' }; }
+  catch (e) { return { done: 0, unit: 1, lastDate: '' }; }
+}
+function saveProgress(pr) { try { localStorage.setItem('kelmatiProgress', JSON.stringify(pr)); } catch (e) {} }
+function completeLesson() {
+  const pr = loadProgress();
+  pr.done += 1;
+  if (pr.done >= UNIT_LESSONS) { pr.done = 0; pr.unit += 1; }
+  pr.lastDate = new Date().toDateString();
+  saveProgress(pr);
+  return pr;
+}
 function renderStats() {
   const c = { word: 0, rule: 0, sentence: 0 };
   let due = 0;
-  for (const it of planLevelItems()) {
+  for (const it of state.items.filter((x) => (x.level || 'A1') === selectedLevel())) {
     c[it.type] = (c[it.type] || 0) + 1;
-    if (it.stats && it.stats.wrong > 0) due++;
+    if (isDue(it)) due++;
   }
   $('#statsRow').innerHTML = `
     <div class="stat w"><b>${c.word}</b><span>كلمات</span></div>
@@ -136,12 +158,13 @@ function renderStats() {
     <div class="stat d"><b>${due}</b><span>للمراجعة</span></div>`;
 }
 
+function selectedLevel() { return state.level || (state.plan && state.plan.level) || 'A1'; }
 function filteredItems() {
   const q = state.query.trim().toLowerCase();
-  return planLevelItems().filter((it) => {
-    if (state.filter !== 'all' && it.type !== state.filter) return false;
+  return state.items.filter((it) => {
     if (state.situation === '__saved') { if (!it.saved) return false; }
-    else if (state.situation !== 'all' && (it.situation || it.topic || '') !== state.situation) return false;
+    else if ((it.level || 'A1') !== selectedLevel()) return false;
+    if (state.filter !== 'all' && it.type !== state.filter) return false;
     if (!q) return true;
     return (it.text || '').toLowerCase().includes(q) || (it.meaning || '').toLowerCase().includes(q);
   });
@@ -150,12 +173,14 @@ function filteredItems() {
 function renderSituationChips() {
   const box = $('#situationChips');
   if (!box) return;
-  const cats = [...new Set(planLevelItems().map((it) => it.situation || it.topic).filter((c) => c && c !== 'كلمات حصصي'))];
-  if (state.situation !== 'all' && state.situation !== '__saved' && !cats.includes(state.situation)) state.situation = 'all';
-  box.innerHTML = ['all', '__saved', ...cats].map((c) =>
-    `<button class="chip ${state.situation === c ? 'active' : ''}" data-situation="${escapeAttr(c)}">${c === 'all' ? 'كل المواقف' : c === '__saved' ? '⭐ كلماتي' : escapeHtml(c)}</button>`).join('');
+  const levels = ['A1', 'A2', 'B1', 'B2'];
+  const count = (lv) => state.items.filter((it) => (it.level || 'A1') === lv).length;
+  box.innerHTML = levels.map((lv) =>
+    `<button class="chip ${state.situation !== '__saved' && selectedLevel() === lv ? 'active' : ''}" data-level="${lv}">${lv} (${count(lv)})</button>`).join('')
+    + `<button class="chip ${state.situation === '__saved' ? 'active' : ''}" data-level="__saved">⭐ كلماتي</button>`;
   $$('#situationChips .chip').forEach((chip) => chip.addEventListener('click', () => {
-    state.situation = chip.dataset.situation;
+    if (chip.dataset.level === '__saved') state.situation = '__saved';
+    else { state.level = chip.dataset.level; state.situation = 'all'; }
     renderLibrary();
   }));
 }
@@ -493,11 +518,14 @@ function renderPlanSummary() {
 }
 function renderToday() {
   const mins = planMinutes();
-  const level = state.plan ? state.plan.level : 'A1';
+  const pr = loadProgress();
+  const doneToday = pr.lastDate === new Date().toDateString();
   const html = `
-    <h3>درس النهاردة</h3>
+    <h3>${doneToday ? 'الدرس التالي' : 'درس النهاردة'}</h3>
     <p class="muted">${escapeHtml(planLabel())}</p>
-    <button class="btn primary block" data-today="normal">ابدأ درسك العادي (${mins >= 90 ? 'أكتر من ساعة' : mins + ' دقيقة'})</button>
+    <p class="unit-progress">الوحدة ${pr.unit}: خلصت ${pr.done} من ${UNIT_LESSONS} دروس</p>
+    <div class="unit-bar"><i style="width:${Math.round((pr.done / UNIT_LESSONS) * 100)}%"></i></div>
+    <button class="btn primary block" data-today="normal">${doneToday ? 'ابدأ الدرس التالي' : 'ابدأ درسك العادي'} (${mins >= 90 ? 'أكتر من ساعة' : mins + ' دقيقة'})</button>
     <button class="btn busy block" data-today="busy">يومي مضغوط — مراجعة سريعة ٥ دقايق</button>
     <p class="hint">المراجعة السريعة بتجيب أضعف كلماتك والمستحقة الأول، عشان ما تبعدش عن اللغة.</p>`;
   for (const id of ['#todayCard', '#todayCardGames']) {
@@ -509,18 +537,20 @@ function renderToday() {
   }
 }
 function questionsForMinutes(mins) {
-  if (mins <= 5) return 8;
-  if (mins <= 10) return 12;
-  if (mins <= 15) return 16;
-  if (mins <= 30) return 24;
-  return 30;
+  if (mins <= 5) return 10;
+  if (mins <= 10) return 20;
+  if (mins <= 15) return 30;
+  if (mins <= 30) return 60;
+  if (mins <= 60) return 100;
+  return 130;
 }
 function startToday(busy) {
   go('games');
   const mins = busy ? 5 : planMinutes();
   runGame('mixed', {
     count: questionsForMinutes(mins),
-    title: busy ? 'مراجعة سريعة — يوم مضغوط' : 'درس النهاردة'
+    title: busy ? 'مراجعة سريعة — يوم مضغوط' : 'درس النهاردة',
+    lesson: !busy
   });
 }
 function openPlanSheet() {
@@ -578,6 +608,29 @@ function closePlanSheet() {
   document.body.style.overflow = '';
 }
 
+/* ================= قسم المراجعة المستقل ================= */
+function renderReview() {
+  const box = $('#reviewList');
+  const due = dueItems();
+  $('#reviewCount').textContent = due.length
+    ? 'عندك ' + due.length + ' عنصر محتاج مراجعة'
+    : 'مفيش حاجة مستحقة للمراجعة دلوقتي، الله ينور.';
+  box.innerHTML = '';
+  for (const it of due) {
+    const card = document.createElement('div');
+    card.className = 'item';
+    card.innerHTML = `<span class="item-main"><span class="item-en">${escapeHtml(it.text)}</span>${it.meaning ? `<span class="item-ar">${escapeHtml(it.meaning)}</span>` : ''}</span>`;
+    card.addEventListener('click', () => openSheet(it.id));
+    box.appendChild(card);
+  }
+  const btn = $('#reviewTestBtn');
+  btn.disabled = due.length < 2;
+  btn.onclick = () => {
+    go('games');
+    runGame('mixed', { items: due.concat(planLevelItems().filter((x) => !due.includes(x)).slice(0, 20)), count: Math.min(30, Math.max(10, due.length * 2)), title: 'اختبار المراجعة' });
+  };
+}
+
 /* ================= الألعاب ================= */
 function renderGamesHome() {
   renderToday();
@@ -609,16 +662,15 @@ function runGame(id, opts = {}) {
   const stage = $('#gameStage');
   stage.hidden = false;
   state.lastGame = id;
-  const levelItems = planLevelItems();
+  const levelItems = opts.items || planLevelItems();
   startGame(stage, id, {
     items: levelItems.length >= 4 ? levelItems : state.items,
     count: opts.count,
     title: opts.title,
     lang: currentLang(),
     langName: currentLang().name,
-    grade: state.aiKey
-      ? (q, given) => aiGrade({ question: q.prompt, expected: q.answer, given }, state.aiKey)
-      : null,
+    onNextLesson: () => startToday(false),
+    onFinishLesson: () => { if (opts.lesson) completeLesson(); renderToday(); },
     onExit: () => {
       $('#gamesHome').hidden = false;
       stage.hidden = true;

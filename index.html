@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="كلماتي">
-<link rel="stylesheet" href="./css/styles.css?v=2.6.4">
+<link rel="stylesheet" href="./css/styles.css?v=2.7.0">
 </head>
 <body>
 
@@ -198,12 +198,22 @@ I have lived here for five years."></textarea>
   <!-- ============ الألعاب ============ -->
   <section class="view" data-view="games" hidden>
     <div id="gamesHome">
-      <p class="lead">راجع اللي ذاكرته. ٤ طرق للأسئلة، كلها من مكتبتك، وكل إجابة بتتسجل.</p>
+      <p class="lead">راجع اللي ذاكرته. طرق كتير للأسئلة، كلها من مكتبتك، وكل إجابة بتتسجل.</p>
       <div class="card today" id="todayCardGames"></div>
       <div class="game-grid" id="gameCards"></div>
       <div class="card soft" id="gamesHint"></div>
     </div>
     <div id="gameStage" hidden></div>
+  </section>
+
+  <!-- ============ المراجعة ============ -->
+  <section class="view" data-view="review" hidden>
+    <p class="lead">🔁 المراجعة: الكلمات اللي غلطت فيها ومحتاجة ترجع.</p>
+    <div class="card">
+      <h3 id="reviewCount">…</h3>
+      <button class="btn primary block" id="reviewTestBtn">اختبرني فيهم</button>
+    </div>
+    <div id="reviewList"></div>
   </section>
 
   <!-- ============ الإعدادات ============ -->
@@ -300,6 +310,10 @@ I have lived here for five years."></textarea>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a4 4 0 0 1 3.9 4.9l-.7 3.2A2.6 2.6 0 0 1 15.7 17l-1.3-1.3a2 2 0 0 0-2.8 0L10.3 17a2.6 2.6 0 0 1-4.5-.9l-.7-3.2A4 4 0 0 1 7 8z"/><path d="M9 11.5v2M8 12.5h2M15.5 12h.01M17 13.5h.01"/></svg>
     <span>راجع مذاكرتك</span>
   </button>
+  <button class="tab" data-goto="review">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.3"/><path d="M21 3v6h-6"/></svg>
+    <span>المراجعة</span>
+  </button>
   <button class="tab" data-goto="settings">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
     <span>الإعدادات</span>
@@ -351,6 +365,6 @@ I have lived here for five years."></textarea>
 
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="./js/app.js?v=2.6.4"></script>
+<script type="module" src="./js/app.js?v=2.7.0"></script>
 </body>
 </html>

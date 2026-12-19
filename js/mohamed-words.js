@@ -1,7 +1,7 @@
 // mohamed-words.js — كلمات محمد الـ96 (حصص A1 1-3) + كلمات سلم الإنجليزية A1 الـ100
 // + مجموعة إضافية A1 (أكل وتسوق / وقت وأيام / صحة). تركيب آمن مرة واحدة لكل إصدار:
 // بيضيف الناقص بس في مكتبة الإنجليزي، من غير مسح أو تكرار، والمكرر بيحتفظ بمثال محمد.
-export const MOHAMED_WORDS_VERSION = 7;
+export const MOHAMED_WORDS_VERSION = 8;
 
 const w = (text, meaning, example, topic) => ({ type: 'word', text, meaning, example, topic, level: 'A1' });
 
@@ -196,7 +196,7 @@ export const LADDER_A1_WORDS = [
   w('yellow','أصفر','The banana is yellow.','ألوان'),
   w('orange','برتقالي','I like orange juice.','ألوان'),
   w('purple','بنفسجي','Her bag is purple.','ألوان'),
-  w('brown','بني','The door is brown.','ألوان'),
+  w('brown','لون بني','The door is brown.','ألوان'),
   w('yes','نعم','Yes, I understand.','تحيات'),
   w('no','لا','No, thank you.','تحيات'),
   w('please','من فضلك','Water, please.','تحيات'),
@@ -272,7 +272,7 @@ export const EXTRA_A1_WORDS = [
   w('customer','زبون / عميل بيشتري','The customer wants some bread.','أكل وتسوق'),
   w('bought','اشترى (ماضي buy)','He bought two fish.','أكل وتسوق'),
   w('paid','دفع فلوس (ماضي pay)','He paid 50 pounds.','أكل وتسوق'),
-  w('cost','يكلّف / تمنه كام (costs مع it)','It costs 30 pounds.','أكل وتسوق'),
+  w('cost','يكلّف (تمنه)','It costs 30 pounds.','أكل وتسوق'),
   w('many','كتير (للي بيتعد)','How many eggs do you want?','أكل وتسوق'),
   w('much','كتير (للي ما بيتعدش)','How much milk do you want?','أكل وتسوق'),
   // حصة 5 (وقت وأرقام وأيام) 2026-12-19 — الناقص بس، الباقي موجود أصلًا
@@ -307,12 +307,12 @@ export async function installMohamedWords(db, newItem) {
   }
   const backfill = en.filter((it) => {
     const s = byText.get((it.text || '').trim().toLowerCase());
-    return s && (!it.level || !it.topic || it.topic === 'كلمات حصصي' || (s.topic === 'وقت وأيام' && it.meaning !== s.meaning && ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'].includes((it.text||'').trim().toLowerCase())));
+    return s && (!it.level || !it.topic || it.topic === 'كلمات حصصي' || (s.topic === 'وقت وأيام' && it.meaning !== s.meaning && ['monday','tuesday','wednesday','thursday','friday','saturday','sunday','brown','cost'].includes((it.text||'').trim().toLowerCase())));
   });
   if (backfill.length) {
     await db.putItems(backfill.map((it) => {
       const s = byText.get((it.text || '').trim().toLowerCase());
-      return { ...it, level: it.level || 'A1', topic: (!it.topic || it.topic === 'كلمات حصصي') ? s.topic : it.topic, meaning: ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'].includes((it.text||'').trim().toLowerCase()) ? s.meaning : it.meaning };
+      return { ...it, level: it.level || 'A1', topic: (!it.topic || it.topic === 'كلمات حصصي') ? s.topic : it.topic, meaning: ['monday','tuesday','wednesday','thursday','friday','saturday','sunday','brown','cost'].includes((it.text||'').trim().toLowerCase()) ? s.meaning : it.meaning };
     }));
   }
   const now = Date.now();

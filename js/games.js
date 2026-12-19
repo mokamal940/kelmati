@@ -1,5 +1,5 @@
 // games.js — أربع ألعاب بتشتغل من مكتبة المستخدم، بدون أي خدمة خارجية.
-import { EMOJI_DECK } from './seed.js?v=2.6.3';
+import { EMOJI_DECK } from './seed.js?v=2.7.0';
 
 const MAX_Q = 10;
 
@@ -132,6 +132,24 @@ function speak(text, speechLang) {
   } catch (e) { return false; }
 }
 
+/* ---------- أصوات صح/غلط ---------- */
+let _audio=null;
+function beep(ok){
+  try{
+    _audio=_audio||new (window.AudioContext||window.webkitAudioContext)();
+    const ctx=_audio; if(ctx.state==='suspended') ctx.resume();
+    const notes= ok? [660,880] : [220,160];
+    notes.forEach((f,i)=>{
+      const o=ctx.createOscillator(), g=ctx.createGain();
+      o.type= ok?'sine':'square'; o.frequency.value=f;
+      g.gain.setValueAtTime(0.12, ctx.currentTime+i*0.13);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+i*0.13+0.16);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime+i*0.13); o.stop(ctx.currentTime+i*0.13+0.17);
+    });
+  }catch(e){}
+}
+
 /* ---------- تعريف الألعاب ---------- */
 export function gameDefs(items, lang) {
   const langName = (lang && lang.name) || 'إنجليزي';
@@ -167,6 +185,15 @@ export function gameDefs(items, lang) {
       need: 4
     },
     {
+      id: 'listening',
+      title: 'اسمع وجاوب',
+      icon: '🎧',
+      tint: 'var(--sentence-soft)',
+      desc: 'اسمع الكلمة أو القطعة واختار أو اكتب اللي سمعته.',
+      count: words.length,
+      need: 4
+    },
+    {
       id: 'pictures',
       title: 'طابق الصورة',
       icon: '🖼️',
@@ -185,6 +212,60 @@ function ordered(pool, weakFirst) {
   if (weakFirst) r.sort((a, b) => weakScore(b) - weakScore(a));
   return r;
 }
+
+/* مجموعات دلالية: مشتتات قريبة في أسئلة المعنى، وممنوعة في فراغ الجملة
+   عشان ما يبقاش في إجابتين صح (زي Tuesday/Thursday في work day) */
+const GROUPS = [
+  ['monday','tuesday','wednesday','thursday','friday','saturday','sunday','today','tomorrow','yesterday'],
+  ['january','february','march','april','may','june','july','august','september','october','november','december'],
+  ['red','blue','green','yellow','black','white','brown','orange','pink','purple','grey','gray'],
+  ['one','two','three','four','five','six','seven','eight','nine','ten','twenty','thirty','forty','fifty'],
+  ['mother','father','brother','sister','son','daughter','wife','husband','parents','family'],
+  ['morning','evening','night','today','tomorrow','yesterday'],
+  ['bread','cheese','fish','chicken','rice','egg','milk','apple','breakfast','lunch','dinner'],
+  ['kitchen','bedroom','bathroom','living room','door','house','home'],
+  ['cheap','expensive','big','small','good','bad','new','old','hot','cold','easy','difficult','flexible','busy','free'],
+  ['many','much','some','any'],
+  ['is','are','am','was','were'],
+  ['can',"can't",'could','would','will'],
+  ['in','on','at','near','next to','under','behind'],
+  ['his','her','my','your','their','our'],
+  ['borrow','lend','buy','sell','pay','cost'],
+  ['wake up','get up','go to sleep','sleep in','get ready'],
+];
+const groupOf = (t) => { const n = norm(t); return GROUPS.find((g) => g.includes(n)) || null; };
+
+/* اختيار مشتتات قريبة: نفس النوع، نفس الموضوع/الموقف، طول قريب.
+   mode='meaning': نفس المجموعة الدلالية أولًا (تلخبط بجد).
+   mode='blank': ممنوع نفس المجموعة عشان ما تنفعش في الفراغ كمان. */
+function pickDistractors(pool, it, mode) {
+  const g = groupOf(it.text);
+  const cands = pool.filter((x) => x.id !== it.id && x.type === it.type && x.text
+    && norm(x.text) !== norm(it.text)
+    && normAr(x.meaning) !== normAr(it.meaning));
+  const score = (x) => {
+    let sc = Math.random() * 2;
+    const xg = groupOf(x.text);
+    if (g && xg === g) sc += mode === 'meaning' ? 10 : -100;
+    if ((x.topic || x.situation) && (x.topic || x.situation) === (it.topic || it.situation)) sc += 4;
+    if (x.level && it.level && x.level === it.level) sc += 1;
+    sc -= Math.abs(String(x.text).length - String(it.text).length) * 0.15;
+    if (String(x.text).split(/\s+/).length === String(it.text).split(/\s+/).length) sc += 1;
+    return sc;
+  };
+  return cands.map((x) => [score(x), x]).filter(([sc]) => sc > -50)
+    .sort((a, b) => b[0] - a[0]).slice(0, 3).map(([, x]) => x);
+}
+function makeOptions(pool, it, mode) {
+  const others = pickDistractors(pool, it, mode);
+  if (others.length < 3) return null;
+  const labels = new Set();
+  const opts = shuffle([it, ...others]).map((o) => ({ label: o.text, correct: o.id === it.id, ltr: true, meaning: o.meaning || '' }));
+  for (const o of opts) { if (labels.has(norm(o.label))) return null; labels.add(norm(o.label)); }
+  if (opts.filter((o) => o.correct).length !== 1) return null;
+  return opts;
+}
+
 function buildWriteWord(items, max = MAX_Q, weakFirst = false) {
   const pool = items.filter((i) => i.type === 'word' && i.text && (i.meaning || i.example));
   const qs = [];
@@ -199,7 +280,7 @@ function buildWriteWord(items, max = MAX_Q, weakFirst = false) {
       prompt = it.example.replace(new RegExp(it.text, 'i'), '______');
       sub = 'كمّل الفراغ';
     } else continue;
-    qs.push({ kind: 'type', itemId: it.id, prompt, sub, answer: it.text, ltr: false, speakText: it.text });
+    qs.push({ kind: 'type', itemId: it.id, prompt, sub, answer: it.text, translation: it.meaning || '', ltr: false, speakText: it.text });
   }
   return qs;
 }
@@ -211,29 +292,89 @@ function buildSentence(items) {
     if (qs.length >= MAX_Q) break;
     const words = it.text.replace(/\s+/g, ' ').trim().split(' ');
     if (words.length < 4) continue;
-    qs.push({ kind: 'order', itemId: it.id, answer: it.text, words, speakText: it.text });
+    qs.push({ kind: 'order', itemId: it.id, answer: it.text, translation: it.meaning || '', words, speakText: it.text });
   }
   return qs;
 }
 
 function buildChoice(items, max = MAX_Q, weakFirst = false) {
-  const pool = items.filter((i) => i.text && (i.meaning || i.example));
+  // القواعد ما بتتسألش بعرض نصها؛ بتتراجع بتطبيقها في جمل (buildGrammarApp)
+  const pool = items.filter((i) => i.type !== 'rule' && i.text && (i.meaning || i.example));
   const qs = [];
   for (const it of ordered(pool, weakFirst)) {
     if (qs.length >= max) break;
     const askMeaning = !!it.meaning && Math.random() < 0.5;
     if (askMeaning) {
-      const others = sample(pool.filter((x) => x.id !== it.id && x.text && norm(x.text) !== norm(it.text)), 3);
-      const opts = shuffle([it, ...others]).map((o) => ({ label: o.text, correct: o.id === it.id, ltr: true }));
-      if (opts.length < 3) continue;
-      qs.push({ kind: 'choice', itemId: it.id, prompt: it.meaning, sub: 'اختار الكلمة الصح', options: opts, answer: it.text, speakText: it.text });
+      const opts = makeOptions(pool, it, 'meaning');
+      if (!opts) continue;
+      qs.push({ kind: 'choice', itemId: it.id, prompt: it.meaning, sub: 'اختار الكلمة الصح', options: opts, answer: it.text, translation: it.meaning, speakText: it.text });
     } else if (it.example && it.example.toLowerCase().includes(it.text.toLowerCase())) {
       const blanked = it.example.replace(new RegExp(it.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), '______');
-      const others = sample(pool.filter((x) => x.id !== it.id && x.text && norm(x.text) !== norm(it.text)), 3);
-      const opts = shuffle([it, ...others]).map((o) => ({ label: o.text, correct: o.id === it.id, ltr: true }));
-      if (opts.length < 3) continue;
-      qs.push({ kind: 'choice', itemId: it.id, prompt: blanked, sub: 'اختار اللي يكمّل الجملة', options: opts, answer: it.text, ltr: true, speakText: it.text });
+      const opts = makeOptions(pool, it, 'blank');
+      if (!opts) continue;
+      qs.push({ kind: 'choice', itemId: it.id, prompt: blanked, sub: 'اختار اللي يكمّل الجملة', options: opts, answer: it.text, translation: it.meaning || '', ltr: true, speakText: it.example });
     }
+  }
+  return qs;
+}
+
+/* تطبيق قاعدة في جملة: فراغ لكلمة وظيفية واختيارات قريبة من نفس النوع */
+const FUNC_SETS = [
+  ['is','are','am','was','were'], ['on','at','in','near'], ['many','much','some','any'],
+  ['can',"can't",'could','would'], ['his','her','my','your'], ['do','does','did','is'],
+  ['a','an','the','some'], ['will','would','can','must'],
+];
+function buildGrammarApp(items, max = MAX_Q) {
+  const pool = items.filter((i) => i.type === 'sentence' && i.text);
+  const qs = [];
+  for (const it of shuffle(pool)) {
+    if (qs.length >= max) break;
+    const words = it.text.replace(/[.?!]$/, '').split(/\s+/);
+    const hits = words.map((w, i) => [w.toLowerCase().replace(/[^a-z']/g, ''), i])
+      .filter(([w]) => FUNC_SETS.some((set) => set.includes(w)));
+    if (!hits.length) continue;
+    const [ans, pos] = hits[Math.floor(Math.random() * hits.length)];
+    const set = FUNC_SETS.find((x) => x.includes(ans));
+    const blanked = words.map((w, i) => (i === pos ? '______' : w)).join(' ');
+    const opts = shuffle(set.slice(0, 4).includes(ans) ? set.slice(0, 4) : [ans, ...set.slice(0, 3)])
+      .map((label) => ({ label, correct: label === ans, ltr: true }));
+    if (opts.filter((o) => o.correct).length !== 1) continue;
+    qs.push({ kind: 'choice', itemId: it.id, prompt: blanked, sub: 'كمّل الجملة بالقاعدة الصح', options: opts, answer: ans, translation: it.meaning || '', fullText: it.text, ltr: true, speakText: it.text });
+  }
+  return qs;
+}
+
+/* استماع مفرد: اسمع كلمة واختارها أو اكتبها */
+function buildListen(items, max = MAX_Q, weakFirst = false) {
+  const pool = items.filter((i) => i.type === 'word' && i.text && i.meaning);
+  const qs = [];
+  for (const it of ordered(pool, weakFirst)) {
+    if (qs.length >= max) break;
+    if (qs.length % 2 === 0) {
+      const opts = makeOptions(pool, it, 'meaning');
+      if (!opts) continue;
+      qs.push({ kind: 'choice', listen: true, itemId: it.id, prompt: '', sub: 'اسمع واختار الكلمة اللي سمعتها', options: opts, answer: it.text, translation: it.meaning, speakText: it.text });
+    } else {
+      qs.push({ kind: 'type', listen: true, itemId: it.id, prompt: 'اسمع واكتب الكلمة اللي سمعتها', sub: 'استماع وكتابة', answer: it.text, translation: it.meaning, speakText: it.text });
+    }
+  }
+  return qs;
+}
+
+/* قطعة استماع: ٣ جمل من نفس الموقف، والسؤال عن جملة سمعها فعلًا */
+function buildPassage(items, max = 2) {
+  const sents = items.filter((i) => i.type === 'sentence' && i.text && i.meaning);
+  const bySit = {};
+  for (const it of sents) { const k = it.situation || it.topic || 'عام'; (bySit[k] = bySit[k] || []).push(it); }
+  const qs = [];
+  for (const group of shuffle(Object.values(bySit).filter((g) => g.length >= 4))) {
+    if (qs.length >= max) break;
+    const picked = sample(group, 3);
+    const target = picked[0];
+    const others = sample(group.filter((x) => !picked.includes(x)), 2);
+    if (others.length < 2) continue;
+    const opts = shuffle([target, ...others]).map((o) => ({ label: o.text, correct: o.id === target.id, ltr: true, meaning: o.meaning }));
+    qs.push({ kind: 'choice', listen: true, passage: true, itemId: target.id, prompt: '', sub: 'اسمع القطعة واختار جملة سمعتها فيها', options: opts, answer: target.text, translation: target.meaning, speakText: picked.map((x) => x.text).join(' ') });
   }
   return qs;
 }
@@ -251,24 +392,43 @@ function buildPairs(items, lang) {
 
 // درس/مراجعة مختلطة: اختيارات + كتابة، الأضعف والمستحق الأول
 function buildMixed(items, max = 8) {
-  const choice = buildChoice(items, max, true);
-  const write = buildWriteWord(items, max, true);
+  const sources = [
+    buildChoice(items, max, true),
+    buildWriteWord(items, max, true),
+    buildListen(items, max, true),
+    buildGrammarApp(items, max),
+    buildSentence(items),
+    buildPassage(items, Math.min(3, Math.max(1, Math.round(max / 20)))),
+  ];
   const qs = []; const used = new Set();
-  let ci = 0, wi = 0;
-  while (qs.length < max && (ci < choice.length || wi < write.length)) {
-    // كل ٣ أسئلة: اتنين اختيارات وواحد كتابة
-    const takeWrite = qs.length % 3 === 2 && wi < write.length;
-    const q = takeWrite ? write[wi++] : (ci < choice.length ? choice[ci++] : write[wi++]);
-    if (!q) break;
-    if (used.has(q.itemId)) continue;
-    used.add(q.itemId); qs.push(q);
+  let round = 0;
+  while (qs.length < max && round < max * 2) {
+    let progressed = false;
+    for (const src of sources) {
+      if (qs.length >= max) break;
+      const q = src[round];
+      if (!q) continue;
+      progressed = true;
+      const key = q.itemId + ':' + q.kind + ':' + (q.listen ? 'L' : '') + ':' + q.answer;
+      if (used.has(key)) continue;
+      used.add(key); qs.push(q);
+    }
+    if (!progressed) break;
+    round++;
   }
-  return qs;
+  // لو لسه ناقص، كمّل بأسئلة إضافية من أي نوع حتى لو العنصر اتكرر بصيغة مختلفة
+  if (qs.length < max) {
+    for (const src of sources) for (const q of src) {
+      if (qs.length >= max) break;
+      if (!qs.includes(q)) qs.push(q);
+    }
+  }
+  return shuffle(qs.slice(0, max));
 }
 
 /* ---------- التشغيل ---------- */
 export function startGame(root, gameId, ctx) {
-  const { items, onAnswer, onExit, grade, lang, count, title, onToggleSave, isSaved } = ctx;
+  const { items, onAnswer, onExit, lang, count, title, onToggleSave, isSaved, onNextLesson, onFinishLesson } = ctx;
   const speechLang = (lang && lang.speech) || 'en-US';
   let qs = [];
   let total = 0;
@@ -277,10 +437,13 @@ export function startGame(root, gameId, ctx) {
   else if (gameId === 'sentence') qs = buildSentence(items);
   else if (gameId === 'choice') qs = buildChoice(items);
   else if (gameId === 'pictures') qs = buildPairs(items, lang);
+  else if (gameId === 'listening') qs = buildListen(items, count || 12, true).concat(buildPassage(items, 2));
   else if (gameId === 'mixed') qs = buildMixed(items, count || 8);
 
-  const titles = { 'write-word': 'اكتب الكلمة', sentence: 'رتّب الجملة', choice: 'اختار الصح', pictures: 'طابق الصورة', mixed: title || 'مراجعة مختلطة' };
+  const titles = { 'write-word': 'اكتب الكلمة', sentence: 'رتّب الجملة', choice: 'اختار الصح', pictures: 'طابق الصورة', mixed: title || 'مراجعة مختلطة', listening: 'اسمع وجاوب' };
 
+  const meaningOf = {};
+  for (const it of items) if (it.type === 'word' && it.text && it.meaning) meaningOf[norm(it.text)] = it.meaning;
   let idx = 0;
   let right = 0;
   let wrong = 0;
@@ -357,28 +520,45 @@ export function startGame(root, gameId, ctx) {
   function answered(q, ok, feedbackBox, nextBtn, note) {
     onAnswer && onAnswer(q.itemId, ok, q);
     if (ok) right++; else wrong++;
+    beep(ok);
     scoreEl.textContent = '✓ ' + right;
     titleEl.querySelector('span').textContent = `سؤال ${Math.min(idx + 1, total)} من ${total} · صح ${right}`;
     feedbackBox.className = 'feedback show ' + (ok ? 'ok' : 'bad');
-    const main = ok ? 'صح ✔' : 'مش صح ✘';
-    feedbackBox.innerHTML = main +
-      ' <small>' + escapeHtml(q.answer || '') + '</small>' +
-      (note ? '<small>' + escapeHtml(note) + '</small>' : '');
+    feedbackBox.innerHTML = '';
+    feedbackBox.appendChild(h('div', { text: ok ? 'صح ✔' : 'مش صح ✘' }));
+    const ansLine = h('div', { class: 'fb-answer', dir: 'ltr' });
+    const full = q.fullText || q.answer || '';
+    // دوس على أي كلمة بعد الإجابة تطلع ترجمتها
+    String(full).split(/\s+/).filter(Boolean).forEach((w) => {
+      const clean = norm(w);
+      const chip = h('button', { type: 'button', class: 'fb-word', text: w });
+      chip.addEventListener('click', () => {
+        const m = meaningOf[clean] || (clean === norm(q.answer) ? q.translation : '');
+        let tip = feedbackBox.querySelector('.fb-tip');
+        if (!tip) { tip = h('div', { class: 'fb-tip' }); feedbackBox.appendChild(tip); }
+        tip.textContent = m ? (w + ' = ' + m) : (w + ': لسه ما اتضافتش ترجمتها');
+        speak(w, speechLang);
+      });
+      ansLine.appendChild(chip);
+    });
+    feedbackBox.appendChild(ansLine);
+    if (q.translation) feedbackBox.appendChild(h('div', { class: 'fb-trans', text: q.translation }));
+    if (note) feedbackBox.appendChild(h('small', { text: note }));
     nextBtn.hidden = false;
     nextBtn.focus({ preventScroll: true });
-    // الإجابة الصح تتنطق لوحدها: كلمة في الاختيارات/الكتابة، وجملة كاملة في الترتيب
     if (ok) speak(q.speakText || q.answer, speechLang);
   }
 
   /* --- سؤال كتابة --- */
   function renderType(q) {
-    const letters = String(q.answer || '').split('').map((ch, i) => (i === 0 ? ch : /[A-Za-z]/.test(ch) ? '_' : ch));
+    const letters = q.listen ? [] : String(q.answer || '').split('').map((ch, i) => (i === 0 ? ch : /[A-Za-z]/.test(ch) ? '_' : ch));
     const qBox = h('div', { class: 'q' },
       h('div', { class: 'q-label', text: q.sub }),
       h('div', { class: 'q-big' + (q.ltr ? ' ltr' : ''), text: q.prompt }),
       h('div', { class: 'q-hint', text: letters.join(' ') })
     );
-    if (hasLatin(q.prompt)) qBox.appendChild(speakBtn(q.prompt.replace(/______/g, '')));
+    if (q.listen) { const b = speakBtn(q.speakText); b.classList.add('big'); qBox.appendChild(b); setTimeout(() => speak(q.speakText, speechLang), 350); }
+    else if (hasLatin(q.prompt)) qBox.appendChild(speakBtn(q.prompt.replace(/______/g, '')));
     const input = h('input', { type: 'text', dir: 'ltr', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'اكتب هنا…' });
     const fb = h('div', { class: 'feedback' });
     const nextBtn = h('button', { class: 'btn primary block', text: 'اللي بعده', hidden: true, onclick: () => { idx++; next(); } });
@@ -393,17 +573,9 @@ export function startGame(root, gameId, ctx) {
       input.disabled = true;
       checkBtn.disabled = true;
 
-      let ok = norm(val) === norm(q.answer);
-      let note = '';
-      if (!ok && typeof grade === 'function') {
-        checkBtn.textContent = 'براجع…';
-        try {
-          const g = await grade(q, val);
-          ok = !!g.correct;
-          note = g.note || '';
-        } catch (e) { /* يرجع للمقارنة الحرفية */ }
-      }
-      answered(q, ok, fb, nextBtn, note);
+      // إملاء صارم: حرف واحد غلط = الكلمة غلط، مفيش تقريب
+      const ok = norm(val) === norm(q.answer);
+      answered(q, ok, fb, nextBtn, ok ? '' : 'الإملاء الصح: ' + q.answer);
     };
     checkBtn.addEventListener('click', doCheck);
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') doCheck(); });
@@ -418,7 +590,8 @@ export function startGame(root, gameId, ctx) {
       h('div', { class: 'q-label', text: q.sub }),
       h('div', { class: 'q-big' + (q.ltr ? ' ltr' : ''), text: q.prompt })
     );
-    if (hasLatin(q.prompt)) qBox.appendChild(speakBtn(q.prompt.replace(/______/g, '')));
+    if (q.listen) { const b = speakBtn(q.speakText); b.classList.add('big'); qBox.appendChild(b); setTimeout(() => speak(q.speakText, speechLang), 350); }
+    else if (hasLatin(q.prompt)) qBox.appendChild(speakBtn(q.prompt.replace(/______/g, '')));
     const list = h('div', { class: 'choices' });
     const fb = h('div', { class: 'feedback' });
     const nextBtn = h('button', { class: 'btn primary block', text: 'اللي بعده', hidden: true, onclick: () => { idx++; next(); } });
@@ -541,7 +714,7 @@ export function startGame(root, gameId, ctx) {
         if (!selected || card.classList.contains('done')) return;
         const ok = selected.dataset.word === card.dataset.word;
         if (ok) {
-          speak(p.word, speechLang);
+          beep(true); speak(p.word, speechLang);
           selected.classList.add('done');
           card.classList.add('done');
           selected = null;
@@ -552,7 +725,7 @@ export function startGame(root, gameId, ctx) {
             nextBtn.hidden = false;
           }
         } else {
-          mistakes++;
+          mistakes++; beep(false);
           const bad = selected;
           bad.classList.add('err');
           card.classList.add('err');
@@ -572,6 +745,7 @@ export function startGame(root, gameId, ctx) {
     body.innerHTML = '';
     const pct = total ? Math.round((right / total) * 100) : 0;
     const msg = pct >= 90 ? 'ممتاز! مستواك ثابت.' : pct >= 60 ? 'كويس، كمّل والفرق بيبان.' : 'محصلش مشكلة، دي مراجعة مش امتحان.';
+    if (typeof onFinishLesson === 'function') onFinishLesson({ right, total, gameId });
     body.append(
       h('div', { class: 'result card' },
         h('div', { class: 'score', text: pct + '%' }),
@@ -579,8 +753,11 @@ export function startGame(root, gameId, ctx) {
         h('p', { text: msg })
       ),
       h('div', { class: 'stage-foot' },
-        h('button', { class: 'btn primary block', text: 'راجعها تاني', onclick: () => startGame(root, gameId, ctx) }),
-        h('button', { class: 'btn ghost block', text: 'رجوع للمراجعة', onclick: () => { root.innerHTML = ''; root.hidden = true; onExit(); } })
+        h('button', { class: 'btn primary block', text: 'الدرس التالي', onclick: () => {
+          if (typeof onNextLesson === 'function') onNextLesson();
+          else startGame(root, gameId, ctx);
+        } }),
+        h('button', { class: 'btn ghost block', text: 'خروج', onclick: () => { root.innerHTML = ''; root.hidden = true; onExit(); } })
       )
     );
   }
