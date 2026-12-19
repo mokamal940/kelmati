@@ -1,7 +1,7 @@
 // mohamed-words.js — كلمات محمد الـ96 (حصص A1 1-3) + كلمات سلم الإنجليزية A1 الـ100
 // + مجموعة إضافية A1 (أكل وتسوق / وقت وأيام / صحة). تركيب آمن مرة واحدة لكل إصدار:
 // بيضيف الناقص بس في مكتبة الإنجليزي، من غير مسح أو تكرار، والمكرر بيحتفظ بمثال محمد.
-export const MOHAMED_WORDS_VERSION = 6;
+export const MOHAMED_WORDS_VERSION = 7;
 
 const w = (text, meaning, example, topic) => ({ type: 'word', text, meaning, example, topic, level: 'A1' });
 
@@ -247,13 +247,13 @@ export const EXTRA_A1_WORDS = [
   w('afternoon','بعد الضهر','I sleep in the afternoon.','وقت وأيام'),
   w('hour','ساعة (مدة)','I study for one hour.','وقت وأيام'),
   w('minute','دقيقة','Wait a minute, please.','وقت وأيام'),
-  w('monday','الاتنين','I work on Monday.','وقت وأيام'),
-  w('tuesday','التلات','We study on Tuesday.','وقت وأيام'),
-  w('wednesday','الأربع','She comes on Wednesday.','وقت وأيام'),
-  w('thursday','الخميس','Thursday is a work day.','وقت وأيام'),
-  w('friday','الجمعة','Friday is my day off.','وقت وأيام'),
-  w('saturday','السبت','We go to the beach on Saturday.','وقت وأيام'),
-  w('sunday','الأحد','Sunday is a new week.','وقت وأيام'),
+  w('monday','يوم الاتنين','I work on Monday.','وقت وأيام'),
+  w('tuesday','يوم التلات','We study on Tuesday.','وقت وأيام'),
+  w('wednesday','يوم الأربع','She comes on Wednesday.','وقت وأيام'),
+  w('thursday','يوم الخميس','Thursday is a work day.','وقت وأيام'),
+  w('friday','يوم الجمعة','Friday is my day off.','وقت وأيام'),
+  w('saturday','يوم السبت','We go to the beach on Saturday.','وقت وأيام'),
+  w('sunday','يوم الأحد','Sunday is a new week.','وقت وأيام'),
   w('o\'clock','الساعة (تماماً)','It is five o\'clock.','وقت وأيام'),
   w('doctor','دكتور','I have an appointment with the doctor.','صحة'),
   w('sick','تعبان / مريض','My son is sick.','صحة'),
@@ -275,6 +275,14 @@ export const EXTRA_A1_WORDS = [
   w('cost','يكلّف / تمنه كام (costs مع it)','It costs 30 pounds.','أكل وتسوق'),
   w('many','كتير (للي بيتعد)','How many eggs do you want?','أكل وتسوق'),
   w('much','كتير (للي ما بيتعدش)','How much milk do you want?','أكل وتسوق'),
+  // حصة 5 (وقت وأرقام وأيام) 2026-12-19 — الناقص بس، الباقي موجود أصلًا
+  w('half past','ونص (في الساعة)','Work starts at half past nine.','وقت وأيام'),
+  w('free','فاضي / مش مشغول (إجازة من الشغل)','I am free from work on Friday.','وقت وأيام'),
+  w('every day','كل يوم','He wakes up at 5 o\'clock every day.','وقت وأيام'),
+  w('twenty','عشرين (20)','I have twenty pounds.','وقت وأيام'),
+  w('thirty','تلاتين (30)','It costs thirty pounds.','وقت وأيام'),
+  w('forty','أربعين (40)','She is forty years old.','وقت وأيام'),
+  w('fifty','خمسين (50)','He paid fifty pounds.','وقت وأيام'),
 ];
 
 const SETS = [
@@ -299,12 +307,12 @@ export async function installMohamedWords(db, newItem) {
   }
   const backfill = en.filter((it) => {
     const s = byText.get((it.text || '').trim().toLowerCase());
-    return s && (!it.level || !it.topic || it.topic === 'كلمات حصصي');
+    return s && (!it.level || !it.topic || it.topic === 'كلمات حصصي' || (s.topic === 'وقت وأيام' && it.meaning !== s.meaning && ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'].includes((it.text||'').trim().toLowerCase())));
   });
   if (backfill.length) {
     await db.putItems(backfill.map((it) => {
       const s = byText.get((it.text || '').trim().toLowerCase());
-      return { ...it, level: it.level || 'A1', topic: (!it.topic || it.topic === 'كلمات حصصي') ? s.topic : it.topic };
+      return { ...it, level: it.level || 'A1', topic: (!it.topic || it.topic === 'كلمات حصصي') ? s.topic : it.topic, meaning: ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'].includes((it.text||'').trim().toLowerCase()) ? s.meaning : it.meaning };
     }));
   }
   const now = Date.now();

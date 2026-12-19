@@ -1,6 +1,6 @@
 // grammar-sentences.js — قواعد وجمل مصنفة بالمواقف والقاعدة، والمستوى داخلي فقط
 // (مش بيظهر للمستخدم). التركيب آمن مرة واحدة لكل إصدار: يضيف الناقص بس.
-export const GRAMMAR_SENTENCES_VERSION = 3;
+export const GRAMMAR_SENTENCES_VERSION = 4;
 
 const r = (text, meaning, example, grammar, level = 'A1') =>
   ({ type: 'rule', text, meaning, example, topic: 'قواعد', grammar, situation: '', level });
@@ -32,6 +32,9 @@ export const GRAMMAR_RULES = [
   r('Many / Much + some (countable & uncountable)',
     'many مع اللي بيتعد واحدة واحدة (many eggs / many apples)، وmuch مع اللي ما بيتعدش (much milk / much rice). وsome بتيجي مع اللي ما بيتعدش بمعنى شوية: some bread, some cheese. سؤال السعر: How much does it cost? ومع it الفعل بياخد s: It costs 30 pounds مش It cost.',
     'How many eggs do you want? / How much milk do you want? / I would like some bread. / It costs 30 pounds.', 'many-much'),
+  r('At + time / On + day',
+    'بنقول at قبل الساعة: at 5 o\'clock, at half past nine. وبنقول on قبل اليوم: on Friday, on Saturday، واليوم دايمًا بحرف كبير. ومع he/she/it الفعل بياخد s: He wakes up, Work starts, It costs. وغلطة شائعة: «I be free» والصح «I am free» لأن مع I بنقول am.',
+    'I wake up at 5 o\'clock. / Work starts at half past nine. / I am free from work on Friday. / He wakes up at 5 o\'clock every day.', 'at-on-time'),
   r('Past simple + was / were',
     'لأحداث خلصت في الماضي: الفعل المنتظم آخره ed، وفيه أفعال شاذة زي lent وwent. فعل be في الماضي: was للمفرد وwere للجمع. غلطة شائعة: «I born» والصح «I was born».',
     'I studied law. / I was born in Egypt. / They were at home yesterday.', 'past-simple'),
@@ -117,6 +120,13 @@ export const SITUATION_SENTENCES = [
   s('On vacation I sleep in until 12.','في الإجازة بنام لحد 12.','وقت ويوم','present-simple'),
   s('Take a break for ten minutes.','خد استراحة عشر دقايق.','وقت ويوم','present-simple'),
   s('I don\'t usually work on Friday.','عادةً مش بشتغل يوم الجمعة.','وقت ويوم','present-simple'),
+  // حصة 5 (وقت وأرقام وأيام) 2026-12-19
+  s('Today is Saturday.','النهاردة يوم السبت.','وقت ويوم','be'),
+  s('Tomorrow will be Sunday.','بكرة هيكون يوم الأحد.','وقت ويوم','will'),
+  s('I wake up at 5 o\'clock.','بصحى الساعة 5 بالظبط.','وقت ويوم','at-on-time'),
+  s('Work starts at half past nine.','الشغل بيبدأ الساعة تسعة ونص.','وقت ويوم','at-on-time'),
+  s('I am free from work on Friday.','أنا إجازة من الشغل يوم الجمعة.','وقت ويوم','at-on-time'),
+  s('He wakes up at 5 o\'clock every day.','هو بيصحى الساعة 5 بالظبط كل يوم.','وقت ويوم','at-on-time'),
   // صحة
   s('I have a headache.','عندي صداع.','صحة','present-simple'),
   s('My son is sick.','ابني تعبان.','صحة','be'),
