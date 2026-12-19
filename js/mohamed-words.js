@@ -1,7 +1,7 @@
 // mohamed-words.js — كلمات محمد الـ96 (حصص A1 1-3) + كلمات سلم الإنجليزية A1 الـ100
 // + مجموعة إضافية A1 (أكل وتسوق / وقت وأيام / صحة). تركيب آمن مرة واحدة لكل إصدار:
 // بيضيف الناقص بس في مكتبة الإنجليزي، من غير مسح أو تكرار، والمكرر بيحتفظ بمثال محمد.
-export const MOHAMED_WORDS_VERSION = 5;
+export const MOHAMED_WORDS_VERSION = 6;
 
 const w = (text, meaning, example, topic) => ({ type: 'word', text, meaning, example, topic, level: 'A1' });
 
@@ -268,6 +268,13 @@ export const EXTRA_A1_WORDS = [
   w('hand','إيد','Wash your hands.','صحة'),
   w('eye','عين','Her eyes are brown.','صحة'),
   w('hurt','يوجع / يؤلم','My head hurts.','صحة'),
+  // حصة 4 (أكل وتسوق) 2026-12-19 — الناقص بس، الباقي موجود أصلًا
+  w('customer','زبون / عميل بيشتري','The customer wants some bread.','أكل وتسوق'),
+  w('bought','اشترى (ماضي buy)','He bought two fish.','أكل وتسوق'),
+  w('paid','دفع فلوس (ماضي pay)','He paid 50 pounds.','أكل وتسوق'),
+  w('cost','يكلّف / تمنه كام (costs مع it)','It costs 30 pounds.','أكل وتسوق'),
+  w('many','كتير (للي بيتعد)','How many eggs do you want?','أكل وتسوق'),
+  w('much','كتير (للي ما بيتعدش)','How much milk do you want?','أكل وتسوق'),
 ];
 
 const SETS = [

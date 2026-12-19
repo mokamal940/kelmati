@@ -1,12 +1,12 @@
 // app.js — قلب التطبيق: المكتبة، الإضافة، المراجعة، الإعدادات، واللغات.
-import * as db from './db.js?v=2.6.2';
-import { splitBlock, classifyLine, typeLabel } from './classify.js?v=2.6.2';
-import { SEED_ITEMS } from './seed.js?v=2.6.2';
-import { gameDefs, startGame, speak } from './games.js?v=2.6.2';
-import { ocrImage } from './ocr.js?v=2.6.2';
-import { aiSplit, aiGrade, aiCheck, aiGloss } from './ai.js?v=2.6.2';
-import { installMohamedWords } from './mohamed-words.js?v=2.6.2';
-import { installGrammarSentences } from './grammar-sentences.js?v=2.6.2';
+import * as db from './db.js?v=2.6.3';
+import { splitBlock, classifyLine, typeLabel } from './classify.js?v=2.6.3';
+import { SEED_ITEMS } from './seed.js?v=2.6.3';
+import { gameDefs, startGame, speak } from './games.js?v=2.6.3';
+import { ocrImage } from './ocr.js?v=2.6.3';
+import { aiSplit, aiGrade, aiCheck, aiGloss } from './ai.js?v=2.6.3';
+import { installMohamedWords } from './mohamed-words.js?v=2.6.3';
+import { installGrammarSentences } from './grammar-sentences.js?v=2.6.3';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));

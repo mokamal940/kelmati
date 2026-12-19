@@ -1,6 +1,6 @@
 // grammar-sentences.js — قواعد وجمل مصنفة بالمواقف والقاعدة، والمستوى داخلي فقط
 // (مش بيظهر للمستخدم). التركيب آمن مرة واحدة لكل إصدار: يضيف الناقص بس.
-export const GRAMMAR_SENTENCES_VERSION = 2;
+export const GRAMMAR_SENTENCES_VERSION = 3;
 
 const r = (text, meaning, example, grammar, level = 'A1') =>
   ({ type: 'rule', text, meaning, example, topic: 'قواعد', grammar, situation: '', level });
@@ -29,6 +29,9 @@ export const GRAMMAR_RULES = [
   r('Some / Any',
     'some في الجمل المثبتة والعروض، وany في الأسئلة والنفي غالبًا. غلطة شائعة: «I don\'t have some money» والصح «I don\'t have any money».',
     'I want some water. / Do you have any bread? / There isn\'t any milk.', 'some-any'),
+  r('Many / Much + some (countable & uncountable)',
+    'many مع اللي بيتعد واحدة واحدة (many eggs / many apples)، وmuch مع اللي ما بيتعدش (much milk / much rice). وsome بتيجي مع اللي ما بيتعدش بمعنى شوية: some bread, some cheese. سؤال السعر: How much does it cost? ومع it الفعل بياخد s: It costs 30 pounds مش It cost.',
+    'How many eggs do you want? / How much milk do you want? / I would like some bread. / It costs 30 pounds.', 'many-much'),
   r('Past simple + was / were',
     'لأحداث خلصت في الماضي: الفعل المنتظم آخره ed، وفيه أفعال شاذة زي lent وwent. فعل be في الماضي: was للمفرد وwere للجمع. غلطة شائعة: «I born» والصح «I was born».',
     'I studied law. / I was born in Egypt. / They were at home yesterday.', 'past-simple'),
@@ -96,6 +99,15 @@ export const SITUATION_SENTENCES = [
   s('Can I pay by card?','ممكن أدفع بالكارت؟','أكل وتسوق','can'),
   s('I am hungry.','أنا جعان.','أكل وتسوق','be'),
   s('The food is delicious.','الأكل لذيذ.','أكل وتسوق','be'),
+  // جمل حصة 4 (أكل وتسوق) 2026-12-19
+  s('I would like to buy some bread, rice and cheese.','عايز أشتري شوية عيش ورز وجبنة.','أكل وتسوق','would-like'),
+  s('How many eggs do you want?','عايز كام بيضة؟','أكل وتسوق','many-much'),
+  s('How much milk do you want?','عايز لبن قد إيه؟','أكل وتسوق','many-much'),
+  s('How much does one chicken cost?','الفرخة الواحدة بكام؟','أكل وتسوق','many-much'),
+  s("That's too expensive, I need a cheaper one.",'ده غالي أوي، عايز واحد أرخص.','أكل وتسوق','comparatives'),
+  s('It costs 30 pounds.','تمنه 30 جنيه.','أكل وتسوق','many-much'),
+  s('He bought two fish.','هو اشترى سمكتين.','أكل وتسوق','past-simple'),
+  s('He paid 50 pounds.','هو دفع 50 جنيه.','أكل وتسوق','past-simple'),
   // وقت ويوم
   s('I usually wake up at 5 a.m.','عادةً بصحى الساعة 5 الفجر.','وقت ويوم','present-simple'),
   s('What time is it?','الساعة كام؟','وقت ويوم','questions'),
