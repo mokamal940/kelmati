@@ -1,6 +1,6 @@
 // grammar-sentences.js — قواعد وجمل مصنفة بالمواقف والقاعدة، والمستوى داخلي فقط
 // (مش بيظهر للمستخدم). التركيب آمن مرة واحدة لكل إصدار: يضيف الناقص بس.
-export const GRAMMAR_SENTENCES_VERSION = 4;
+export const GRAMMAR_SENTENCES_VERSION = 5;
 
 const r = (text, meaning, example, grammar, level = 'A1') =>
   ({ type: 'rule', text, meaning, example, topic: 'قواعد', grammar, situation: '', level });
@@ -23,6 +23,9 @@ export const GRAMMAR_RULES = [
   r('Can / Can\'t',
     'للقدرة أو الطلب بأدب: can + فعل من غير to ومن غير s. النفي can\'t. غلطة شائعة: «I can to swim» والصح «I can swim».',
     'I can speak English a little. / Can I borrow your book? / He can\'t come today.', 'can'),
+  r('Can + base verb / is playing (application)',
+    'بعد can الفعل بييجي في صورته الأساسية من غير ing ومن غير s: He can play football، مش He can playing. ولو عايز تقول بيلعب دلوقتي لازم is قبل playing: He is playing now، و«he playing» لوحدها غلط. ومع he/she/it الفعل العادي بياخد s: He still needs time، مش need.',
+    'He can play football very well. / He is playing now. / Malik can\'t walk yet. / He still needs time to learn to walk.', 'can'),
   r('Would like',
     'طلب بأدب بدل want المباشرة: would like + اسم أو to + فعل. في الكلام بتتختصر I\'d like.',
     'I would like some tea, please. / Would you like coffee?', 'would-like'),
@@ -127,6 +130,14 @@ export const SITUATION_SENTENCES = [
   s('Work starts at half past nine.','الشغل بيبدأ الساعة تسعة ونص.','وقت ويوم','at-on-time'),
   s('I am free from work on Friday.','أنا إجازة من الشغل يوم الجمعة.','وقت ويوم','at-on-time'),
   s('He wakes up at 5 o\'clock every day.','هو بيصحى الساعة 5 بالظبط كل يوم.','وقت ويوم','at-on-time'),
+  // جمل حصة 6 (قدرات can/can't) 2026-12-21
+  s('I can\'t swim.','أنا ما بعرفش أعوم.','قدرات','can'),
+  s('Yes, I can play football, but not very well.','أيوه، أقدر ألعب كرة، بس مش بإتقان أوي.','قدرات','can'),
+  s('Malik can\'t walk yet.','مالك لسه ما يقدرش يمشي.','قدرات','can'),
+  s('He still needs time to learn to walk.','هو لسه محتاج وقت عشان يتعلم يمشي.','قدرات','present-simple'),
+  s('Can you speak German?','تقدر تتكلم ألماني؟','قدرات','can'),
+  s('No, I can\'t speak German.','لأ، ما أقدرش أتكلم ألماني.','قدرات','can'),
+  s('Sara can cook chicken and rice.','سارة تقدر تطبخ فراخ ورز.','قدرات','can'),
   // صحة
   s('I have a headache.','عندي صداع.','صحة','present-simple'),
   s('My son is sick.','ابني تعبان.','صحة','be'),

@@ -1,5 +1,5 @@
 // games.js — أربع ألعاب بتشتغل من مكتبة المستخدم، بدون أي خدمة خارجية.
-import { EMOJI_DECK } from './seed.js?v=2.7.0';
+import { EMOJI_DECK } from './seed.js?v=2.7.1';
 
 const MAX_Q = 10;
 

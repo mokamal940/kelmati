@@ -1,22 +1,22 @@
 // sw.js — يخلي التطبيق يشتغل أوفلاين، وبيستقبل الشير من أي تطبيق تاني.
-const VERSION = '2.7.0';
+const VERSION = '2.7.1';
 const SHELL = 'kelmati-shell-' + VERSION;
 const RUNTIME = 'kelmati-runtime-' + VERSION;
 
 const ASSETS = [
   './',
   './index.html',
-  './css/styles.css?v=2.7.0',
+  './css/styles.css?v=2.7.1',
   './manifest.webmanifest',
-  './js/app.js?v=2.7.0',
-  './js/db.js?v=2.7.0',
-  './js/classify.js?v=2.7.0',
-  './js/games.js?v=2.7.0',
-  './js/seed.js?v=2.7.0',
-  './js/ocr.js?v=2.7.0',
-  './js/ai.js?v=2.7.0',
-  './js/mohamed-words.js?v=2.7.0',
-  './js/grammar-sentences.js?v=2.7.0',
+  './js/app.js?v=2.7.1',
+  './js/db.js?v=2.7.1',
+  './js/classify.js?v=2.7.1',
+  './js/games.js?v=2.7.1',
+  './js/seed.js?v=2.7.1',
+  './js/ocr.js?v=2.7.1',
+  './js/ai.js?v=2.7.1',
+  './js/mohamed-words.js?v=2.7.1',
+  './js/grammar-sentences.js?v=2.7.1',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png'

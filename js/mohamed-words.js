@@ -1,7 +1,7 @@
 // mohamed-words.js — كلمات محمد الـ96 (حصص A1 1-3) + كلمات سلم الإنجليزية A1 الـ100
 // + مجموعة إضافية A1 (أكل وتسوق / وقت وأيام / صحة). تركيب آمن مرة واحدة لكل إصدار:
 // بيضيف الناقص بس في مكتبة الإنجليزي، من غير مسح أو تكرار، والمكرر بيحتفظ بمثال محمد.
-export const MOHAMED_WORDS_VERSION = 8;
+export const MOHAMED_WORDS_VERSION = 9;
 
 const w = (text, meaning, example, topic) => ({ type: 'word', text, meaning, example, topic, level: 'A1' });
 
@@ -75,7 +75,7 @@ export const MOHAMED_WORDS = [
   w('sister','أخت','She is my sister.','عيلة'),
   w('daughter','ابنة','Their daughter is young.','عيلة'),
   w('living room','غرفة المعيشة','We sit in the living room.','بيت'),
-  w('cook','يطبخ','My wife cooks in the kitchen.','بيت'),
+  w('cook','يطبخ (إملاؤها cook)','Sara can cook chicken and rice.','بيت'),
   w('clean','ينضّف','I clean the house.','بيت'),
   w('wash','يغسل','I often wash the dishes.','بيت'),
   w('help','يساعد','I often help my wife at home.','يومي'),
@@ -283,6 +283,17 @@ export const EXTRA_A1_WORDS = [
   w('thirty','تلاتين (30)','It costs thirty pounds.','وقت وأيام'),
   w('forty','أربعين (40)','She is forty years old.','وقت وأيام'),
   w('fifty','خمسين (50)','He paid fifty pounds.','وقت وأيام'),
+  // حصة 6 (قدرات can/can't) 2026-12-21 — cook موجودة أصلًا، الباقي ناقص
+  w('can','يقدر / أقدر (قدرة)','I can play football.','قدرات'),
+  w('can\'t','ما يقدرش / لا أستطيع','I can\'t swim.','قدرات'),
+  w('swim','يعوم (في المية)','Can you swim?','قدرات'),
+  w('drive','يسوق عربية','Omar can drive a car.','قدرات'),
+  w('sing','يغني','She can sing well.','قدرات'),
+  w('well','كويس / بإتقان (بعد الفعل)','He can play football very well.','قدرات'),
+  w('yet','لسه (لحد دلوقتي)','Malik can\'t walk yet.','قدرات'),
+  w('still','لسه (لسه محتاج / مستمر)','He still needs time.','قدرات'),
+  w('professional','محترف (دي شغلته)','He is a professional football player.','قدرات'),
+  w('german','اللغة الألمانية','Can you speak German?','لغات'),
 ];
 
 const SETS = [
@@ -307,12 +318,12 @@ export async function installMohamedWords(db, newItem) {
   }
   const backfill = en.filter((it) => {
     const s = byText.get((it.text || '').trim().toLowerCase());
-    return s && (!it.level || !it.topic || it.topic === 'كلمات حصصي' || (s.topic === 'وقت وأيام' && it.meaning !== s.meaning && ['monday','tuesday','wednesday','thursday','friday','saturday','sunday','brown','cost'].includes((it.text||'').trim().toLowerCase())));
+    return s && (!it.level || !it.topic || it.topic === 'كلمات حصصي' || (it.meaning !== s.meaning && ['monday','tuesday','wednesday','thursday','friday','saturday','sunday','brown','cost','cook'].includes((it.text||'').trim().toLowerCase())));
   });
   if (backfill.length) {
     await db.putItems(backfill.map((it) => {
       const s = byText.get((it.text || '').trim().toLowerCase());
-      return { ...it, level: it.level || 'A1', topic: (!it.topic || it.topic === 'كلمات حصصي') ? s.topic : it.topic, meaning: ['monday','tuesday','wednesday','thursday','friday','saturday','sunday','brown','cost'].includes((it.text||'').trim().toLowerCase()) ? s.meaning : it.meaning };
+      return { ...it, level: it.level || 'A1', topic: (!it.topic || it.topic === 'كلمات حصصي') ? s.topic : it.topic, meaning: ['monday','tuesday','wednesday','thursday','friday','saturday','sunday','brown','cost','cook'].includes((it.text||'').trim().toLowerCase()) ? s.meaning : it.meaning };
     }));
   }
   const now = Date.now();
